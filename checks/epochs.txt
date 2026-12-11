@@ -1,0 +1,6 @@
+T=1000, sigma=2, delta=1e-8, zero-out, independent secret reshuffles.
+Mean grid step .125, size 36000, log scale 2000, precision 88 bits.
+K 1 epsilon 0.39 splits 0.088 0.1955 forward <= 9.240598E-9 reverse <= 4.053567E-9
+K 2 epsilon 0.485 splits 0.124 0.285 forward <= 8.909163E-9 reverse <= 3.458421E-9
+K 3 epsilon 0.56 splits 0.152 0.35 forward <= 8.960612E-9 reverse <= 4.672478E-9
+K 5 epsilon 0.695 splits 0.193 0.459 forward <= 8.525720E-9 reverse <= 4.837981E-9

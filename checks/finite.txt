@@ -1,0 +1,22 @@
+Radius 1, epsilon 1, delta 0.000001. One pass. Intervals round outwards.
+Each interval encloses the stated bound, not the unknown privacy profile.
+T=1000   sigma_lo=1.369   sigma_hi=1.653   t=0.245   eta=0.653   H=138   G=10
+  Max test at sigma_lo, zero-out     [0.000001017011, 0.000001017012]
+  Max test at sigma_lo, replacement  [0.000001473786, 0.000001473787]
+  Upper bound at sigma_hi, both      [9.97005E-7, 9.97006E-7]
+  PASS
+T=10000   sigma_lo=1.101   sigma_hi=1.194   t=0.162   eta=0.569   H=1450   G=62
+  Max test at sigma_lo, zero-out     [0.000001015797, 0.000001015798]
+  Max test at sigma_lo, replacement  [0.000001123359, 0.000001123360]
+  Upper bound at sigma_hi, both      [9.73465E-7, 9.73466E-7]
+  PASS
+T=100000   sigma_lo=0.926   sigma_hi=0.965   t=0.105   eta=0.473   H=13800   G=390
+  Max test at sigma_lo, zero-out     [0.000001009905, 0.000001009906]
+  Max test at sigma_lo, replacement  [0.000001042349, 0.000001042350]
+  Upper bound at sigma_hi, both      [9.69875E-7, 9.69876E-7]
+  PASS
+T=1000000   sigma_lo=0.803   sigma_hi=0.823   t=0.075   eta=0.389   H=124500   G=2100
+  Max test at sigma_lo, zero-out     [0.000001043003, 0.000001043004]
+  Max test at sigma_lo, replacement  [0.000001054146, 0.000001054147]
+  Upper bound at sigma_hi, both      [9.92881E-7, 9.92882E-7]
+  PASS

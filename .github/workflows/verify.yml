@@ -1,0 +1,36 @@
+name: verify
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Digests
+        run: sha256sum -c SHA256SUMS
+      - name: GNU MPFR and GMP present
+        run: |
+          ldconfig -p | grep -E 'libmpfr\.so|libgmp\.so'
+          dpkg-query -W libmpfr6 libgmp10
+      - name: Pinned mpmath
+        run: python -m pip install mpmath==1.3.0
+      - name: Certified checks (sixteen scripts, each output equal to its stored log byte for byte; output compared with replay.txt, timing fields excluded)
+        run: |
+          set -o pipefail
+          python3 -B verify.py | tee "$RUNNER_TEMP/verify.out"
+          sed -E 's/ [0-9]+ s$//' "$RUNNER_TEMP/verify.out" > "$RUNNER_TEMP/verify.notime"
+          sed -E 's/ [0-9]+ s$//' replay.txt > "$RUNNER_TEMP/replay.notime"
+          cmp "$RUNNER_TEMP/verify.notime" "$RUNNER_TEMP/replay.notime"

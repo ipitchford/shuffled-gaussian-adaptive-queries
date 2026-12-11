@@ -1,0 +1,7 @@
+T=2, one pass, b=1, zero-out, forward direction. delta values.
+sigma=1 eps=0.5: pair=0.2212685428 (+-1.8e-8)  switch=0.2232345864 (+-0.0)  rule23=0.22323444 (theta=3.1367)  Cor3.4=0.9821105411  switch/pair-1=0.008885
+sigma=1 eps=1: pair=0.1172148217 (+-5.1e-8)  switch=0.1179544829 (+-6.0e-7)  rule23=0.11795455 (theta=3.1370)  Cor3.4=0.8927865826  switch/pair-1=0.00631
+sigma=2 eps=0.5: pair=0.0333259116 (+-1.9e-9)  switch=0.03529049314 (+-9.6e-8)  rule23=0.035290587 (theta=3.1416)  Cor3.4=0.4358343595  switch/pair-1=0.05895
+sigma=2 eps=1: pair=0.003631562081 (+-3.9e-9)  switch=0.003827941161 (+-1.7e-8)  rule23=0.0038279434 (theta=3.1416)  Cor3.4=0.3203919142  switch/pair-1=0.05408
+sigma=0.5 eps=0.5: pair=0.5985035245 (+-3.5e-6)  switch=0.5985482713 (+-5.0e-6)  rule23=0.59854943 (theta=3.1416)  Cor3.4=1.624605649  switch/pair-1=7.476e-5
+sigma=0.5 eps=1: pair=0.5093665392 (+-3.0e-6)  switch=0.5093883395 (+-3.2e-6)  rule23=0.50939157 (theta=3.1416)  Cor3.4=1.609400773  switch/pair-1=4.28e-5

@@ -1,0 +1,18 @@
+12 matched shuffle intervals and 13 one-pass comparisons agree with the logs.
+Upper: exchange smaller in 7 of 12. Lower: new statistic larger than the maximum statistic in 11 of 12.
+PASS binned_max.py 6c92503b7dd3e0171a89fc33a063d268cec1bc112d5cb469c5e6dadfe1b7cf7e 23 s
+PASS bracket.py 5268ce9f1f14ee3c81c75d58ecd08bd42f882c2cd523c740d640c730b3c9bdab 2 s
+PASS calibrate.py 6676be4515b4a899485353e3aa0ea488d8897ba33b98a807fb37aa8cb314cdad 2 s
+PASS design.py c7053632a82d85b6e9a93356b958425d512cd3a4ff154c58b77b0362e4ced515 0 s
+PASS epochs.py cfdb600231a20fed62b70543486947963327a6b6822ba3ae0e8579bc75755736 11 s
+PASS exchange.py 71de3f62e193f30c5605689bcab0fb43145dff4b8fd6a6d3a217d4fe76568e2d 1 s
+PASS finite.py 4058d6c46a856abbed7749938ab1ea990c074e91bb228ead5081dba2b47fd8ba 0 s
+PASS full_grid.py da5e7d449fab7d7cd5b4d90306c36d6f3e27d0a8ae6341955bdf6e5b49f94716 33 s
+PASS gridtest.py 83223383f7ea0e192cb7460cc0578a5239dc8d3b2c3e82f9db9bdf2f386499cc 6 s
+PASS inversions.py 04c577da8d60f97d4fe99de39e0a4ca9a6d074146d6085dc867038e15ec03ea7 0 s
+PASS precision.py cc12d4f4ebfae7c0b09d14bbfa3bff2e2951a84daa7fb5a1f867981430287337 2 s
+PASS refine.py cede0af46f582d96df5ab8838805d194082103fa0e87d1218965685605033a8a 1 s
+PASS sampling.py d32552214152506a48d576676f626689723700b9bf69f0ec912cfe6b5e1aab3d 0 s
+PASS scores.py 97ef6c46a1553446ece51d232ba0251761010df874209b277bd23b5484355396 7 s
+PASS stability.py d0c5b789583b2813d519a48fec77e9f08e5dce771c9fed6eb16e292581810b7d 51 s
+PASS top_two.py 3880df72a84476175b2b9c4686bafcf11762d603591cd1f6e7fb499cd381d223 3 s

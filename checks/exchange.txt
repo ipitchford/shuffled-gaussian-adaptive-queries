@@ -1,0 +1,15 @@
+Rational identity checks. Positions in the implementation start at zero.
+T=2, seed=11, paths=4, path-permutation pairs=8, nonzero remainders=4. Mass, swap, earlier-slot contributions and score identity pass.
+T=3, seed=11, paths=8, path-permutation pairs=48, nonzero remainders=8. Mass, swap, earlier-slot contributions and score identity pass.
+T=4, seed=11, paths=16, path-permutation pairs=384, nonzero remainders=16. Mass, swap, earlier-slot contributions and score identity pass.
+T=5, seed=11, paths=32, path-permutation pairs=3840, nonzero remainders=32. Mass, swap, earlier-slot contributions and score identity pass.
+T=2, seed=29, paths=4, path-permutation pairs=8, nonzero remainders=4. Mass, swap, earlier-slot contributions and score identity pass.
+T=3, seed=29, paths=8, path-permutation pairs=48, nonzero remainders=8. Mass, swap, earlier-slot contributions and score identity pass.
+T=4, seed=29, paths=16, path-permutation pairs=384, nonzero remainders=16. Mass, swap, earlier-slot contributions and score identity pass.
+T=5, seed=29, paths=32, path-permutation pairs=3840, nonzero remainders=32. Mass, swap, earlier-slot contributions and score identity pass.
+One-epoch path-permutation pairs checked: 8560.
+Two epochs, T=3, seed=11, paths=64. Fresh product swap passes on 2304 path-permutation pairs after summing by path. Reused joint swap passes on 384 pairs after summing by path.
+Negative control. Applying the fresh product rule to a reused permutation fails on 64/64 paths. First path 000000, exact normalised signed difference -74261250/832972004929.
+Two epochs, T=4, seed=29, paths=256. Fresh product swap passes on 147456 path-permutation pairs after summing by path. Reused joint swap passes on 6144 pairs after summing by path.
+Negative control. Applying the fresh product rule to a reused permutation fails on 256/256 paths. First path 00000000, exact normalised signed difference -3256967598869/23512300783130883.
+All positive checks and negative controls passed.

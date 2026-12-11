@@ -1,0 +1,9 @@
+One fresh epoch. Zero-out adjacency. Unit radius and epsilon 1.
+T 1000 sigma 1.438 direction forward upper expression [9.796707956E-7, 9.796707957E-7]
+T 1000 sigma 1.438 direction reverse upper expression [3.26158357E-8, 3.26158358E-8]
+T 10000 sigma 1.117 direction forward upper expression [9.929768674E-7, 9.929768675E-7]
+T 10000 sigma 1.117 direction reverse upper expression [9.75574096E-8, 9.75574097E-8]
+T 100000 sigma .931 direction forward upper expression [9.776088471E-7, 9.776088472E-7]
+T 100000 sigma .931 direction reverse upper expression [8.91370E-11, 8.91371E-11]
+T 1000000 sigma .806 direction forward upper expression [9.652870316E-7, 9.652870317E-7]
+T 1000000 sigma .806 direction reverse upper expression [0E-16, 1E-16]

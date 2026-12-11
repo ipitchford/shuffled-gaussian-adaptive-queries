@@ -1,0 +1,10 @@
+T=1000, moment order=13
+  Poisson forward upper [2.094005797E-7, 2.094005798E-7]
+  Poisson reverse upper [2.072055397E-7, 2.072055398E-7]
+  Shuffled zero-out lower [0.0009718353674267, 0.0009718353674268]
+  Ratio to larger Poisson upper, at least [4641.0, 4641.1]
+T=10000, moment order=18
+  Poisson forward upper [9.192559E-10, 9.192560E-10]
+  Poisson reverse upper [8.936337E-10, 8.936338E-10]
+  Shuffled zero-out lower [0.0000155145720509, 0.0000155145720510]
+  Ratio to larger Poisson upper, at least [16877.3, 16877.4]

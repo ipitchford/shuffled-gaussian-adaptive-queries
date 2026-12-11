@@ -1,0 +1,2 @@
+complete pairs 40 strikes 15042 hinge tests 30084 PASS
+truncated pairs 40 strikes 13871 hinge tests 27742 PASS

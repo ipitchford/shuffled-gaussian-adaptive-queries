@@ -1,0 +1,20 @@
+  sigma=2.0 K=1 v=1.0: row-mean mean=1.000000000013 lost mass=0.00e+00
+  sigma=2.0 K=1 v=0.5: row-mean mean=1.000000000017 lost mass=0.00e+00
+sigma=2.0 K=1: float estimate of the exact Corollary 3.4 endpoint = 0.3848  (2s)
+   at eps=0.387: forward 9.525135e-09 (b0=0.0850)  reverse 2.125197e-11 (b0=0.2607)
+   at eps=0.47: forward 1.768871e-09 (b0=0.0907)  reverse 2.112469e-11 (b0=0.2607)
+  sigma=2.0 K=5 v=1.0: row-mean mean=1.000000000013 lost mass=0.00e+00
+  sigma=2.0 K=5 v=0.5: row-mean mean=1.000000000017 lost mass=0.00e+00
+sigma=2.0 K=5: float estimate of the exact Corollary 3.4 endpoint = 0.6857  (2s)
+   at eps=0.69: forward 8.884116e-09 (b0=0.1899)  reverse 1.339798e-09 (b0=0.4853)
+   at eps=0.71: forward 5.299878e-09 (b0=0.1943)  reverse 6.224283e-10 (b0=0.4993)
+  sigma=2.0 K=10 v=1.0: row-mean mean=1.000000000013 lost mass=0.00e+00
+  sigma=2.0 K=10 v=0.5: row-mean mean=1.000000000017 lost mass=0.00e+00
+sigma=2.0 K=10: float estimate of the exact Corollary 3.4 endpoint = 0.9594  (2s)
+   at eps=0.967: forward 8.241312e-09 (b0=0.2705)  reverse 3.242263e-09 (b0=0.6804)
+   at eps=0.93: forward 2.131628e-08 (b0=0.2605)  reverse 9.272137e-09 (b0=0.6543)
+  sigma=2.0 K=20 v=1.0: row-mean mean=1.000000000013 lost mass=0.00e+00
+  sigma=2.0 K=20 v=0.5: row-mean mean=1.000000000017 lost mass=0.00e+00
+sigma=2.0 K=20: float estimate of the exact Corollary 3.4 endpoint = 1.3704  (3s)
+   at eps=1.383: forward 7.854753e-09 (b0=0.3880)  reverse 4.797377e-09 (b0=0.9723)
+   at eps=1.29: forward 4.688768e-08 (b0=0.3620)  reverse 2.870850e-08 (b0=0.9067)

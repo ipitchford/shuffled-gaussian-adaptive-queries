@@ -1,0 +1,44 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it using these metadata."
+type: software
+title: "Asymptotic worst cases and finite certificates for shuffled Gaussian mechanisms with adaptive queries"
+abstract: "Unrefereed research candidate. How far off is the standard worst case for shuffled private training? Private training of machine-learning models (DP-SGD) adds Gaussian noise to clipped sums of gradients. Many implementations shuffle the data once per pass and cut it into equal batches, and the training procedure may choose each query after seeing earlier noisy outputs, so the privacy accounting must cover that adaptivity. Chua and colleagues proposed one simple pair of Gaussian mixtures as the worst case. Mausberg, Shmalo and an anonymous preprint showed that adaptive procedures beat the pair at every finite number of batches. This paper asks how much the pair can understate the true worst case. (1) For a fixed privacy parameter epsilon > 0, a noise multiplier that is fixed or falls slowly, and a number of passes below an explicit power of the number of batches T, the pair is worst to first order in the forward direction as T grows: the true and paired failure probabilities differ by a factor tending to one, uniformly over record values, batch sizes, dimensions and adaptive policies (Theorem 2.1, Corollary 2.2). A different example is worst in the reverse direction. (2) The proof exchanges two hidden labels while keeping the released outputs fixed. This gives a finite inequality valid at every size (Corollary 3.4), which drives every certified upper bound in the paper. (3) Certified brackets at one pass, epsilon = 1 and noise multiplier 1 confine the factor to within 2.63 at 1,000 batches and 1.07 at a million; at noise multiplier 2 the factors are 14.3 and 1.24 (Proposition 5.1, Table 3, Figure 2). The asymptotic statement alone is therefore not a deployment guarantee. (4) On twelve published benchmark settings with 1,000 batches and delta = 1e-8, the finite inequality certifies smaller privacy budgets than the published values (transcribed, not rerun) in seven settings, by 0.6-17.7%, and larger ones in five, by 1.1-9.0% (Table 5). New lower tests exceed the per-pass maximum test, recomputed in the same arithmetic, in eleven of the twelve settings, by up to 40.3%. (5) The sparse-mixture detection limits known for independent contamination carry over to the adaptive experiment with fixed batch capacity (Theorem 2.3), and a fixed-noise central limit theorem with a moderate-deviation refinement is proved (Theorem 2.4); neither limit statement has a numerical test. At 1,000 batches the rare-event formula falls outside seven of the twelve certified intervals and the moderate-deviation formula outside all twelve (Table 6), so finite certificates remain necessary. Scope: The results concern the whole sequence of noisy releases, with a uniform secret shuffle in each pass, fresh Gaussian noise, responses of norm at most one and a policy that sees only the released transcript; releasing only a final model can cost less. No training system or data set was audited. Open: the exact finite worst case for three or more batches; whether identical ordinary records suffice at every finite size; a rate for the o(1) in Theorem 2.1; a pair that dominates in both directions; a finite inequality that keeps the covariance discarded by Corollary 3.4. Unrefereed candidate."
+authors:
+  - name: "Anonymous"
+version: "0.1.0-candidate"
+date-released: "2026-12-11"
+doi: "10.5281/zenodo.25102316"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25102316"
+    description: "This version"
+  - type: doi
+    value: "10.5281/zenodo.25102315"
+    description: "All versions (concept DOI)"
+repository-code: "https://github.com/ipitchford/shuffled-gaussian-adaptive-queries"
+url: "https://evidencepress.org/releases/shuffled-gaussian-adaptive-queries/"
+license:
+  - CC0-1.0
+  - MIT
+license-url: "https://github.com/ipitchford/shuffled-gaussian-adaptive-queries/blob/main/LICENSE.md"
+keywords:
+  - "differential privacy"
+  - "DP-SGD"
+  - "shuffling"
+  - "Gaussian mechanism"
+  - "adaptive composition"
+  - "hockey-stick divergence"
+  - "sparse mixture detection"
+  - "large deviations"
+  - "privacy accounting"
+  - "certified computation"
+preferred-citation:
+  type: article
+  title: "Asymptotic worst cases and finite certificates for shuffled Gaussian mechanisms with adaptive queries"
+  authors:
+    - name: "Anonymous"
+  year: 2026
+  doi: "10.5281/zenodo.25102316"
+  publisher:
+    name: "Zenodo"
+  notes: "Version 0.1.0-candidate; unrefereed"

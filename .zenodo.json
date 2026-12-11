@@ -1,0 +1,101 @@
+{
+ "title": "Asymptotic worst cases and finite certificates for shuffled Gaussian mechanisms with adaptive queries",
+ "upload_type": "publication",
+ "publication_type": "preprint",
+ "description": "<p><strong>Unrefereed research candidate.</strong> How far off is the standard worst case for shuffled private training?</p><p><strong>Context.</strong> Private training of machine-learning models (DP-SGD) adds Gaussian noise to clipped sums of gradients. Many implementations shuffle the data once per pass and cut it into equal batches, and the training procedure may choose each query after seeing earlier noisy outputs, so the privacy accounting must cover that adaptivity. Chua and colleagues proposed one simple pair of Gaussian mixtures as the worst case. Mausberg, Shmalo and an anonymous preprint showed that adaptive procedures beat the pair at every finite number of batches. This paper asks how much the pair can understate the true worst case.</p><p><strong>Results.</strong> (1) For a fixed privacy parameter epsilon &gt; 0, a noise multiplier that is fixed or falls slowly, and a number of passes below an explicit power of the number of batches T, the pair is worst to first order in the forward direction as T grows: the true and paired failure probabilities differ by a factor tending to one, uniformly over record values, batch sizes, dimensions and adaptive policies (Theorem 2.1, Corollary 2.2). A different example is worst in the reverse direction. (2) The proof exchanges two hidden labels while keeping the released outputs fixed. This gives a finite inequality valid at every size (Corollary 3.4), which drives every certified upper bound in the paper. (3) Certified brackets at one pass, epsilon = 1 and noise multiplier 1 confine the factor to within 2.63 at 1,000 batches and 1.07 at a million; at noise multiplier 2 the factors are 14.3 and 1.24 (Proposition 5.1, Table 3, Figure 2). The asymptotic statement alone is therefore not a deployment guarantee. (4) On twelve published benchmark settings with 1,000 batches and delta = 1e-8, the finite inequality certifies smaller privacy budgets than the published values (transcribed, not rerun) in seven settings, by 0.6-17.7%, and larger ones in five, by 1.1-9.0% (Table 5). New lower tests exceed the per-pass maximum test, recomputed in the same arithmetic, in eleven of the twelve settings, by up to 40.3%. (5) The sparse-mixture detection limits known for independent contamination carry over to the adaptive experiment with fixed batch capacity (Theorem 2.3), and a fixed-noise central limit theorem with a moderate-deviation refinement is proved (Theorem 2.4); neither limit statement has a numerical test. At 1,000 batches the rare-event formula falls outside seven of the twelve certified intervals and the moderate-deviation formula outside all twelve (Table 6), so finite certificates remain necessary.</p><p><strong>Related work.</strong> The finite counterexamples are prior work by Mausberg, Shmalo and an anonymous preprint. Feldman and Shenfeld supplied the clone-based accountant, the nonnegative completed-square test and multiscale convolution; their archived calculations are compared in Table 7. The sparse-detection limits are from Ingster, Donoho and Jin, Cai, Jeng and Jin, and Ditzhaus and Janssen. The three anonymous preprints cited are attributed to no one. No priority claim is made.</p><p><strong>Scope.</strong> The results concern the whole sequence of noisy releases, with a uniform secret shuffle in each pass, fresh Gaussian noise, responses of norm at most one and a policy that sees only the released transcript; releasing only a final model can cost less. No training system or data set was audited. Open: the exact finite worst case for three or more batches; whether identical ordinary records suffice at every finite size; a rate for the o(1) in Theorem 2.1; a pair that dominates in both directions; a finite inequality that keeps the covariance discarded by Corollary 3.4. Unrefereed candidate.</p><p><strong>Assurance.</strong> Sixteen scripts recompute every certified number with outward-rounded MPFR interval arithmetic and exact integer convolution and match their stored logs byte for byte; all sixteen were replayed at release from a fresh copy. Two separately written floating-point cross-checks agree and certify nothing. The proofs were written by hand and audited with AI assistance (REVIEW.md). AI-assisted, internally checked, not peer reviewed, not formalised. Published comparator values were transcribed or archived, not rerun.</p><p><strong>Author and licences.</strong> Anonymous. Text, figures, logs and CSV files produced here: CC0-1.0. Original code: MIT (licences/MIT.txt). checks/fsdata.json is the archived results file of Feldman and Shenfeld, unchanged, under their MIT licence (checks/fslicense.txt). mausberg-table-I.csv transcribes 24 numerical endpoints from Mausberg (2026), Table I, with citation. Fonts embedded in the PDF files keep their own licences (licences/).</p>",
+ "creators": [
+  {
+   "name": "Anonymous"
+  }
+ ],
+ "access_right": "open",
+ "license": "cc-zero",
+ "version": "0.1.0-candidate",
+ "publication_date": "2026-12-11",
+ "doi": "10.5281/zenodo.25102316",
+ "keywords": [
+  "differential privacy",
+  "DP-SGD",
+  "shuffling",
+  "Gaussian mechanism",
+  "adaptive composition",
+  "hockey-stick divergence",
+  "sparse mixture detection",
+  "large deviations",
+  "privacy accounting",
+  "certified computation"
+ ],
+ "notes": "Text, figures, logs and CSV files CC0-1.0; original code MIT; checks/fsdata.json MIT (Feldman and Shenfeld, notice in checks/fslicense.txt); mausberg-table-I.csv transcribes numerical endpoints with citation; embedded fonts under their own licences (licences/).",
+ "related_identifiers": [
+  {
+   "identifier": "https://github.com/ipitchford/shuffled-gaussian-adaptive-queries/tree/v0.1.0-candidate",
+   "relation": "isSupplementTo",
+   "scheme": "url"
+  },
+  {
+   "identifier": "https://evidencepress.org/releases/shuffled-gaussian-adaptive-queries/",
+   "relation": "isDocumentedBy",
+   "scheme": "url"
+  },
+  {
+   "identifier": "10.1007/s00440-004-0406-3",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.1111/j.1467-9868.2011.00778.x",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.1214/07-AOP382",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.1016/j.spa.2013.06.010",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.1016/S0304-4149(99)00079-4",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.1109/SaTML64287.2025.00060",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.5281/zenodo.23244258",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.5281/zenodo.24215419",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.5281/zenodo.24088069",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.5281/zenodo.24451490",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.5281/zenodo.24635305",
+   "relation": "references",
+   "scheme": "doi"
+  },
+  {
+   "identifier": "10.5281/zenodo.24635067",
+   "relation": "references",
+   "scheme": "doi"
+  }
+ ]
+}

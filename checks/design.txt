@@ -1,0 +1,5 @@
+T,beta,formula_sigma,leading_root_sigma,bracket_lo,bracket_hi,formula_excess_over_bracket_hi,root_inside
+1000,2.0000,1.69294,1.387714,1.369,1.438,0.1773,True
+10000,1.5000,1.30752,1.105142,1.101,1.117,0.1706,True
+100000,1.2000,1.07478,0.927166,0.926,0.931,0.1544,True
+1000000,1.0000,0.91856,0.804220,0.803,0.806,0.1397,True

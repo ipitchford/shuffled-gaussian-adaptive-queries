@@ -1,0 +1,7 @@
+Environment
+Certified checks: Python 3.12 (standard library) with mpmath 1.3.0 (used by checks/precision.py and by the optional bracket.py --search), and GNU MPFR and GMP loaded through ctypes (Homebrew on macOS, libmpfr6 and libgmp10 on Linux). Run `python3 -B verify.py` from the package root, with assertions enabled; on macOS set DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib.
+Release replay: CPython 3.12.11 via uv, mpmath 1.3.0, MPFR 4.2.2, GMP 6.3.0, macOS arm64, one thread: 138 s, peak resident memory about 1.6 GB.
+Reference run (review lead, replay.txt): 144 s on the same kind of machine.
+CI: ubuntu-latest, CPython 3.12, mpmath 1.3.0, distribution MPFR and GMP; full verify.py.
+Cross-checks (optional, not run at release or in CI): numpy 2.5.5, scipy 1.18.1, mpmath 1.3.0.
+Outputs are compared byte for byte with the stored logs. Certified values use outward-rounded MPFR arithmetic, exact integers and decimal bookkeeping; floating point only chooses parameters and prints diagnostics. Not a locked container.

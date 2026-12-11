@@ -1,0 +1,971 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsthm,amssymb,mathtools,lmodern,microtype,booktabs,xcolor,geometry,fancyhdr,enumitem,graphicx,array,tabularx,caption}
+\geometry{top=26mm,bottom=26mm,left=25mm,right=25mm,headheight=15pt}
+\definecolor{ink}{HTML}{193345}\definecolor{deep}{HTML}{00685F}\definecolor{rust}{HTML}{9B4232}\definecolor{pale}{HTML}{EEF5F4}
+\usepackage[colorlinks,linkcolor=deep,urlcolor=deep,citecolor=deep]{hyperref}
+\hypersetup{pdftitle={Asymptotic worst cases and finite certificates for shuffled Gaussian mechanisms with adaptive queries},pdfauthor={Anonymous},pdfsubject={Adaptive queries, shuffled Gaussian mechanisms and differential privacy}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\sffamily\color{deep}SHUFFLED GAUSSIAN QUERIES}
+\fancyhead[R]{\small\sffamily\color{ink}Adaptive privacy accounting}\fancyfoot[R]{\thepage}
+\fancyfoot[L]{\small\sffamily\color{ink}Preprint \quad 11 December 2026}
+\setlength{\parindent}{1.1em}\setlength{\parskip}{2pt}
+\setlist{nosep,leftmargin=1.5em}
+\captionsetup{font=small,labelfont=bf,margin=0pt}
+\newtheorem{theorem}{Theorem}[section]\newtheorem{lemma}[theorem]{Lemma}\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{remark}\newtheorem{remark}[theorem]{Remark}
+\newcommand{\E}{\mathbb E}\newcommand{\PP}{\mathbb P}
+\newcommand{\R}{\mathbb R}\newcommand{\N}{\mathcal N}
+\newcommand{\eps}{\varepsilon}\newcommand{\ind}{\mathbf 1}
+\newcommand{\bp}{\overline\Phi}\newcommand{\sd}{\mathsf D}
+\newcommand{\tv}{\mathrm{TV}}\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\ee}{\mathrm e}
+\newcommand{\gp}{\mathcal G}
+\newcommand{\lr}{\mathcal L}\newcommand{\ii}{\mathrm i}
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\pos}[1]{\left(#1\right)_+}
+\allowdisplaybreaks[2]\raggedbottom
+\widowpenalty=10000\clubpenalty=10000
+\setlength{\emergencystretch}{1.8em}
+\begin{document}
+\thispagestyle{plain}
+{\sffamily\color{deep}\small APPLIED PROBABILITY \quad / \quad DIFFERENTIAL PRIVACY \hfill 11 DECEMBER 2026\par}
+\vspace{6mm}
+{\color{ink}\sffamily\bfseries\LARGE\raggedright\noindent Asymptotic worst cases and finite certificates\\for shuffled Gaussian mechanisms with adaptive queries\par}
+\vspace{3mm}
+{\sffamily\color{ink}Anonymous \quad$\cdot$\quad Evidence Press preprint \quad$\cdot$\quad DOI \href{https://doi.org/10.5281/zenodo.25102316}{10.5281/zenodo.25102316}\par}
+\vspace{4mm}
+\noindent\textbf{Abstract.}
+Chua et al.\ conjectured that one pair of Gaussian mixtures is the worst case for differentially private training that processes data in shuffled, equal-size batches with adaptively chosen queries. Mausberg, Shmalo and an anonymous preprint have shown that adaptive policies exceed this pair at every finite number of batches $T\ge2$. We ask how much the pair can understate the worst privacy loss. For fixed $\eps>0$ and a noise multiplier that is fixed or falls slowly with $T$, with a number of passes below an explicit power of $T$, we prove that the pair attains the worst \emph{forward} privacy loss up to a factor $1+o(1)$. The bound holds uniformly over heterogeneous records, batch sizes, dimensions and adaptive policies. A different example attains the reverse direction. The proof exchanges two hidden labels while holding the released transcript fixed, which gives a finite inequality valid in every dimension and batch size. Evaluated with directed rounding at one pass, $\eps=1$ and noise multiplier $1$, this inequality and an exact test on the conjectured pair confine the worst forward loss to within a factor $2.63$ at $10^3$ batches and $1.07$ at $10^6$ batches. At noise multiplier $2$ the factors are $14.3$ and $1.24$. On twelve published benchmark settings with $1{,}000$ batches and $\delta=10^{-8}$ the inequality certifies smaller sufficient budgets than the published values (transcribed, not rerun) in seven settings, by $0.6$--$17.7\%$, and larger ones in five, by $1.1$--$9.0\%$. New lower tests exceed the per-pass maximum test, evaluated in the same arithmetic, in eleven settings, by up to $40.3\%$ at noise multiplier $2$. We also show that the sparse-mixture detection limits known for independent contamination hold for the adaptive experiment with fixed batch capacity, and prove a fixed-noise central limit theorem with a moderate-deviation refinement. At $1{,}000$ batches the rare-event formula falls outside seven of the twelve certified intervals and the moderate-deviation formula outside all twelve, so finite certificates remain necessary for deployment.
+
+\vspace{1mm}\noindent\textbf{Keywords.} differential privacy; DP-SGD; shuffling; Gaussian mechanism; adaptive composition; hockey-stick divergence; sparse mixture detection; large deviations.
+
+\vspace{3mm}
+\noindent\fcolorbox{deep}{pale}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small
+\textbf{In plain terms.} Differentially private training adds Gaussian noise to clipped gradient sums and must account for how batches are formed. Many implementations shuffle the data once per pass and cut it into equal batches. The privacy cost of that rule is hard to compute because the training procedure may choose each query after seeing earlier noisy outputs. Chua et al.\ proposed a simple pair of distributions as the worst case. Earlier work showed that it is not exactly the worst case. This paper shows that, when failure probabilities are small and the number of batches is large, it is worst \emph{to first order}: the true worst-case failure probability and the pair's failure probability differ by a factor tending to one. At realistic sizes the factor can still be large, so the paper also computes guaranteed brackets. At one thousand batches these brackets can be wide. For one pass at noise multiplier $1$ and $\eps=1$, the guaranteed bounds on the forward loss are within seven per cent of each other at a million batches. The paper does not audit any particular training system.}}
+
+\section{Introduction}\label{sec:intro}
+
+\subsection{The question}
+Differentially private stochastic gradient descent (DP-SGD) clips each record's gradient, sums the clipped gradients of a batch and adds Gaussian noise~\cite{abadi,dwork}. Its privacy guarantee depends on how batches are formed. Analyses usually assume Poisson subsampling, in which each record joins each batch independently~\cite{abadi,bbg,wbk,koskela,gopi}. Implementations often shuffle the data once per pass and cut it into equal batches instead. Chua et al.~\cite{chua,chua2} showed that this mismatch can understate the privacy loss substantially, and auditing confirms the gap empirically~\cite{annamalai}. Accounting under composition has further pitfalls~\cite{lebeda}, and alternatives such as balls-and-bins sampling~\cite{chua3} have been proposed; practical guidance is collected in~\cite{ponomareva}. To account for shuffled batches they proposed, in Conjecture~3.2 of~\cite{chua}, a single pair of Gaussian mixtures as the worst case over all adaptive query methods. Such a pair would turn accounting for a large class of training procedures into a two-distribution calculation.
+
+The conjecture fails at every finite number of batches~\cite{maus,shmalo,adapt}: a policy that adapts its last query to the earlier noisy outputs can exceed the pair. Two questions remain. For practitioners, how much can the pair understate the worst privacy loss? For probability theory, how can one compare an adaptive experiment with a fixed one, when an adaptive policy can use what it has learnt about the hidden assignment of records to batches to change the distribution of every later observation?
+
+\subsection{What was known}
+Mausberg~\cite{maus} gave a counterexample valid for every $T\ge2$, every noise level and every real $\eps$, and certified accounting intervals at $1{,}000$ batches through a finite dominating pair; the pair, the counterexample and supporting certificate lemmas are formalised in Lean~4, while the reduction and some other steps remain written proofs. Shmalo~\cite{shmalo} independently proved strict failure at every $T\ge2$ with certified numerical examples at $T=2,3$. An anonymous preprint~\cite{adapt} gives further counterexamples (its Theorem~1), the exact two-batch worst case in dimension at least two (Theorem~23) and a forward equivalent at fixed noise when the ordinary records are identical (Theorem~13). Its Hypothesis~1 asks whether identical ordinary records suffice for the worst case at every finite $T$; it proves this at $T=2$ (Theorem~10(iii)) and in one scalar case at $T=3$ (Theorem~16). A second anonymous preprint~\cite{three} proves exact identical-record optimality at $T=3$ at high noise (Theorems~1 and~3) and gives a logarithmic-scale estimate for heterogeneous data (Theorem~4). A third~\cite{far} identifies when shuffling gives no amplification (Theorems~2 and~4) and gives logarithmic rates and growing-pass limits in its appendix (Theorems~A.2 and~A.3). These three records are anonymous. This paper relies only on their public content and makes no claim about who wrote them. In the nonadaptive shuffle model Takagi and Liew~\cite{tl} identified a gap between shuffle indices, Su et al.~\cite{su} asked about worst neighbours beyond decompositions, and Shvets~\cite{sh} established a fixed-channel leading coefficient using transposition chains.
+
+Feldman and Shenfeld~\cite{fs} give a general finite accountant for shuffling via random allocation among clones, building on clone reductions~\cite{fmt,erlingsson,blanket}, and develop the nonnegative score test and multiscale convolution~\cite{ms} used in parts of our calculations. The reduction of each batch to one hidden representative appears in Mausberg~\cite[Section~IV-A]{maus}, \cite[Appendix~A.2]{far} and \cite[Theorem~10(i)]{adapt}. The sparse-detection limits that reappear in Theorem~\ref{thm:phase} go back to Ingster~\cite{ingster} and Donoho and Jin~\cite{dj04}, with the heteroscedastic Gaussian form of Cai, Jeng and Jin~\cite{cjj} and the general treatment of Ditzhaus and Janssen~\cite{dj}.
+
+\subsection{What this paper adds}
+Table~\ref{tab:claims} lists every claim with its status and how it was checked. In brief, Theorem~\ref{thm:main} proves that the conjectured pair attains the worst forward loss to relative error $o(1)$ at fixed $\eps>0$, including heterogeneous records, every batch size and dimension, and adaptive feedback from every noisy release. Earlier results controlled the same quantity on a logarithmic scale~\cite{three,far} or for identical ordinary records~\cite{adapt}. The finite inequality behind the proof (Corollary~\ref{cor:finite}) gives explicit brackets at practical sizes (Section~\ref{sec:brackets}) and new certified benchmark endpoints (Section~\ref{sec:multi}). We make no priority claim for the counterexamples, the representative reduction, the detection-boundary formulas, the fixed-channel coefficient of Shvets~\cite{sh} or the general idea of exchanging labels.
+
+\begin{table}[t]
+\centering\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{1.7cm}X@{}}
+\toprule
+Claim & Status & Where & How checked\\
+\midrule
+Adaptive policies exceed the conjectured pair at every $T\ge2$ & Known~\cite{maus,shmalo,adapt} & --- & Independent quadrature at $T=2$ (Section~\ref{sec:tests})\\
+Label exchange and finite comparison (Lemmas~\ref{lem:swap}--\ref{lem:convex}, Corollary~\ref{cor:finite}) & Proved & Section~\ref{sec:exchange} & Exact rational enumeration at $T\le5$; numerical quadrature at $T=2$ (closed-form inner integrals); AI adversarial audit\\
+Relative asymptotics, Theorem~\ref{thm:main} and Corollary~\ref{cor:operational} & Proved & Section~\ref{sec:rare} & AI adversarial audit; consistent with Section~\ref{sec:brackets}\\
+Finite brackets at practical $T$, Proposition~\ref{prop:brackets} & Certified computation & Section~\ref{sec:brackets} & Directed rounding (MPFR)\\
+Many-pass transition, Theorem~\ref{thm:phase} & Proved; limits known for independent contamination & Section~\ref{sec:critical} & AI adversarial audit\\
+Fixed-noise limit and moderate deviations, Theorem~\ref{thm:fixed} & Proved & Section~\ref{sec:score} & AI adversarial audit; exact enumeration of the projection identity; no numerical test of the limit\\
+One-pass noise brackets, Table~\ref{tab:onepass} & Certified computation & Section~\ref{sec:finite} & Directed rounding\\
+Benchmark endpoints, Tables~\ref{tab:bench} and~\ref{tab:fs} & Certified computation & Section~\ref{sec:multi} & Directed rounding and exact integer convolution; independent floating-point evaluation of four rows\\
+\midrule
+Exact finite optimum for general $T$; identical-record hypothesis at finite $T$ & Open & Section~\ref{sec:limits} & ---\\
+\bottomrule
+\end{tabularx}
+\caption{Claims, status and checks. ``Certified computation'' means verified arithmetic for an inequality whose proof is written by hand in this paper; none of the proofs is machine-checked. ``AI adversarial audit'' means review by separate AI model instances instructed to find errors; it is not peer review.}\label{tab:claims}
+\end{table}
+
+\subsection{How to read this paper}
+Section~\ref{sec:setting} states the model, the reference example and the main results, with a notation table. Section~\ref{sec:exchange} proves the exchange inequality that drives everything else. Section~\ref{sec:rare} proves the relative asymptotics, and Section~\ref{sec:brackets} turns them into finite brackets. Section~\ref{sec:critical} treats many passes at vanishing noise and Section~\ref{sec:score} treats fixed noise with a number of passes comparable to $T$. Sections~\ref{sec:finite} and~\ref{sec:multi} report certified one-pass and multi-pass calculations and compare them with published values. Section~\ref{sec:limits} states the scope, the limits and the open problems. Appendix~\ref{app:impl} documents the numerical implementation.
+
+\emph{Which result to use.} To calibrate a deployment, use a finite certificate: Corollary~\ref{cor:finite} with the directed calculations of Sections~\ref{sec:finite}--\ref{sec:multi}, or another accountant valid for the same model. The asymptotic results explain how the worst case scales and which example attains it. They supply no finite error bound, and Table~\ref{tab:diag} shows that their leading terms can fall outside certified intervals at $1{,}000$ batches.
+
+\section{Setting and main results}\label{sec:setting}
+\subsection{Model}
+Consider $bT$ labelled records, $T\ge2$. In each of $K$ passes (epochs) a uniform hidden permutation partitions them into $T$ batches of size $b$. Unless stated otherwise the permutations are fresh and independent. Before each batch, a policy chooses a measurable query into the unit Euclidean ball in $\R^d$, using the past released transcript and independent coins. The mechanism releases the sum of the batch responses plus independent $\N(0,\sigma^2 I_d)$ noise; $\sigma$ is the noise multiplier. The policy has no access to the hidden assignments, or to any private state from processing earlier records, beyond the released history. Public time dependence, arbitrary dimension, repeated ordinary records and heterogeneous responses across records are allowed. The model covers the usual clipped gradients followed by updates computed from the noisy releases.
+
+One record changes. In the \emph{zero-out} comparison the first input has the real record and the second has a \emph{ghost} that keeps its place in the batch but always responds with zero. In \emph{replacement} both versions of the record may respond anywhere in the ball. Write $P,Q$ for the transcript laws in that order, $\lambda=\ee^\eps$, $c=\lambda-1$ and
+\[
+ \sd_\lambda(P,Q)=\sup_{0\le f\le1}\{P f-\lambda Q f\}
+ =\int(dP-\lambda\,dQ)_+
+\]
+for the hockey-stick divergence. A mechanism is $(\eps,\delta)$-differentially private for an adjacency relation when both $\sd_\lambda(P,Q)$ and $\sd_\lambda(Q,P)$ are at most $\delta$ for all adjacent inputs. Let $\Delta_+$ and $\Delta_-$ be the suprema over data and policies of the forward divergence $\sd_\lambda(P,Q)$ and the reverse divergence $\sd_\lambda(Q,P)$ for zero-out. Their maximum is the smallest valid worst-case $\delta$ at $\eps$. Write $\Delta_R$ for the corresponding replacement supremum, which is the same in both directions by symmetry. We take the full query class on a domain supporting the indicated distinct records. All bounds are uniform in $b,d\ge1$. The lower examples work in one coordinate for each $b,d$. For upper bounds we fix the policy's independent coins and average at the end, which is valid by joint convexity of $\sd_\lambda$.
+
+\subsection{The reference example}
+Give all ordinary records response $-1$ and the target $+1$, in one coordinate. Adding $b$ to each released sum leaves a single hidden shift of $2$ under $P$ and $1$ under $Q$ in each pass. This is the pair of Chua et al.~\cite[Conjecture~3.2]{chua}, which we call the \emph{reference example}. For replacement the second shift can instead be $0$. Relative to the law with no shift, let
+\begin{align}
+ s&=2/\sigma,\quad L_v(z)=\exp(vz-v^2/2),\quad
+ M_{m,v}=\frac1m\sum_{j=1}^m L_v(Z_j),\quad
+ W_{m,v}=\prod_{e=1}^K M_{m,v}^{(e)} .\label{eq:means}
+\end{align}
+The $Z$'s are independent standard normals across slots and passes. Different values of $v$ use the same normals when compared under one reference law. The two likelihood ratios are $W_{T,s},W_{T,s/2}$ for zero-out and $W_{T,s},1$ for replacement. Write $\Phi,\phi,\bp$ for the normal distribution function, density and upper tail. Define
+\begin{equation}
+ H_v(x)=\E(L_v-x)_+=\bp(h)-x\bp(h+v),\qquad
+ h=\frac{\log x}{v}-\frac v2. \label{eq:H}
+\end{equation}
+The quantity $K H_s(Tc)$ has a simple reading. With $T$ slots per pass, the ratio $M_{T,s}$ exceeds $1+c=\lambda$ essentially only when the single shifted slot alone pushes it there, that is, when $L_s$ at that slot exceeds about $Tc$; the expected excess of one such event is $H_s(Tc)$, and there are $K$ passes. This ``one big jump'' picture is the subexponential large-deviation mechanism of Denisov, Dieker and Shneer~\cite{dds}; it also governs sums of random exponentials and the random energy model~\cite{babm,rem}.
+
+\begin{table}[t]
+\centering\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Symbol & Meaning\\
+\midrule
+$T,b,K,d$ & batches per pass, batch size, passes (epochs), dimension\\
+$\sigma$, $s=2/\sigma$ & noise multiplier for unit clipping; distance between target and ordinary responses in noise units\\
+$\eps$, $\lambda=\ee^\eps$, $c=\lambda-1$ & privacy parameter and its multipliers (some cited works write $c$ for $\ee^\eps$)\\
+$\sd_\lambda(P,Q)$ & hockey-stick divergence $\int(dP-\lambda dQ)_+$\\
+$\Delta_+,\Delta_-,\Delta_R$ & worst forward and reverse zero-out divergences; worst replacement divergence\\
+$L_v$, $M_{m,v}$, $W_{m,v}$ & Gaussian likelihood ratio, its mean over $m$ slots, product over passes \eqref{eq:means}\\
+$H_v(x)$ & $\E(L_v-x)_+$, the expected excess of one likelihood ratio \eqref{eq:H}\\
+$\ell=\log T$, $q$ & logarithm of the batch count; limit of $s^2/\ell$\\
+$B(q)$, $r(q)$, $\alpha$ & tail exponent, admissible pass exponent, jump index (Section~\ref{sec:results})\\
+$V_0,V_R$, $g$, $\gp(\mu,\eps)$ & fixed-noise variances, normal hinge, Gaussian-DP curve (Theorem~\ref{thm:fixed})\\
+$A,B$; $U,V'$ & exchange weights (Section~\ref{sec:exchange}) and their dominating products\\
+\bottomrule
+\end{tabularx}
+\caption{Notation used throughout.}\label{tab:notation}
+\end{table}
+
+\subsection{Main results}\label{sec:results}
+Let $\ell=\log T$ and set
+\[
+ B(q)=\frac{(1-q/2)^2}{2q},\qquad
+ r(q)=\begin{cases}1-q&0\le q\le 2/3,\\ B(q)&2/3<q<2.\end{cases}
+\]
+Throughout, $\sim$ means that the ratio tends to one, and limits are taken as $T\to\infty$ along sequences $\sigma=\sigma_T$, $K=K_T$.
+
+\begin{theorem}[Small failure probabilities]\label{thm:main}
+Fix $\eps>0$. Suppose that $s=2/\sigma$ is bounded away from zero, $s^2/\ell\to q\in[0,2)$ and $\limsup\log K/\ell<r(q)$. Then, with suprema over all data, batch sizes $b\ge1$, dimensions $d\ge1$ and measurable adaptive policies,
+\begin{equation}
+  \Delta_+\sim \Delta_R\sim K H_s(Tc),\qquad
+  \Delta_-\sim K H_{s/2}(Tc)=o(K H_s(Tc)). \label{eq:main}
+\end{equation}
+The reference example attains the first two equivalents. A different example, whose real target responds like the ordinary records, attains the reverse equivalent. The upper bounds do not depend on $b$, $d$, the data or the policy, so the convergence is uniform in these. The error terms depend on $\eps$ and on the sequences $\sigma_T,K_T$, and they are not uniform as $\eps\downarrow0$.
+
+If instead a single permutation is reused in all $K$ passes, keep $s$ bounded away from zero and suppose $Ks^2/\ell\to q\in[0,2)$, with no further condition on $K$. Then
+$\Delta_+\sim\Delta_R\sim H_{\sqrt Ks}(Tc)$ and $\Delta_-\sim H_{\sqrt Ks/2}(Tc)$.
+\end{theorem}
+A correct leading term for $\log\Delta$ alone is a weaker statement than \eqref{eq:main}. When $s^2=q\ell$ exactly with $0<q<2$, put $\alpha=1/q+1/2$. Then
+\begin{equation}
+ H_s(Tc)\sim \frac{c^{1-\alpha}T^{-B(q)}}{\sqrt{2\pi q\ell}\,\alpha(\alpha-1)}.\label{eq:constant}
+\end{equation}
+At fixed $s$, \eqref{eq:H} retains terms that matter even on a logarithmic scale below $\ell^2$.
+
+The next corollary states what Theorem~\ref{thm:main} means for accounting with the conjectured pair.
+\begin{corollary}[Operational reading]\label{cor:operational}
+Under the hypotheses of Theorem~\ref{thm:main} with fresh permutations, the smallest valid $\delta$ at $\eps$, namely $\max(\Delta_+,\Delta_-)$, is asymptotic to the forward divergence of the $K$-fold reference pair, and both are asymptotic to $K H_s(Tc)$. The reference pair is nevertheless not a worst case in the reverse direction: for one pass and $\eps>s^2/4$ its reverse divergence is at most $\ee^{-\Omega(T)}$, whereas $\Delta_-\ge\exp(-O(\ell^2))$.
+\end{corollary}
+Consequently the pair can be used to read off the asymptotic $\delta$ at fixed $\eps$, but it is not shown to dominate in both directions, so its privacy-loss distribution should not be composed with other mechanisms as if it were a dominating pair~\cite{zdw}.
+
+\begin{theorem}[Many passes at vanishing noise]\label{thm:phase}
+Use zero-out, fresh permutations and worst-case adaptive queries with one target per pass. Fix $\eps\ge0$, let $s^2=q\ell$ with $0<q<2$ and define the pass scale
+\[
+ K_*=\begin{cases}
+ T^{1-q}&0<q\le2/3,\\
+ \sqrt{2\pi q\ell}\,T^{B(q)}&2/3<q<2 .
+ \end{cases}
+\]
+If $K/K_*\to0$, both divergences tend to zero. If $K/K_*\to\infty$, both tend to one. If $K/K_*\to\tau\in(0,\infty)$, the forward and reverse divergences tend to
+\begin{equation}
+ F_\lambda(Z)=1-\E\min(\ee^Z,\lambda),\qquad
+ R_\lambda(Z)=\E(1-\lambda \ee^Z)_+ ,\label{eq:profiles}
+\end{equation}
+respectively. For $q<2/3$, $Z\sim\N(-\tau/2,\tau)$. At $q=2/3$ replace $\tau$ by $\tau/2$. Above $2/3$, $Z$ has characteristic function
+\begin{equation}
+ \E \ee^{\ii tZ}
+ =\exp\left\{\tau\int_0^\infty
+ [(1+x)^{\ii t}-1-\ii tx]\,x^{-1-\alpha}\dd x\right\}.\label{eq:jump}
+\end{equation}
+The reference example attains both limiting profiles.
+\end{theorem}
+The Gaussian range, the half variance at the breakpoint and the jump law are the regimes known for independent sparse Gaussian contamination~\cite{ingster,dj04,cjj}, in the form of Ditzhaus and Janssen~\cite[Proposition~4.7(c)]{dj}, which those authors attribute to Cai, Jeng and Jin~\cite{cjj}. Theorem~\ref{thm:phase} shows that they persist when each pass carries exactly one shift and the queries adapt. At $q=1$, $K=\lfloor T^{1/8}\rfloor$ satisfies $K/K_*\to0$ but misses the strict exponent condition of Theorem~\ref{thm:main}; vanishing loss alone gives no relative error guarantee. The jump law matters because the variance of the untruncated likelihood can be dominated by observations too rare to affect the limiting testing error. For example, when $q=1$ the single-pass likelihood $M_{T,s}$ has variance approaching one, yet the number of passes needed for nonvanishing loss grows on the scale $\sqrt{2\pi\log T}\,T^{1/8}$.
+
+\begin{theorem}[Fixed noise and many passes]\label{thm:fixed}
+Fix $s>0$ and use fresh permutations. Put
+\[
+ V_0=\ee^{s^2}+\ee^{s^2/4}-2\ee^{s^2/2},\qquad V_R=\ee^{s^2}-1 .
+\]
+Let $\Delta$ denote $\Delta_+$ or $\Delta_-$ with $V=V_0$, or $\Delta_R$ with $V=V_R$. If $K/T\to\tau\in(0,\infty)$, then at fixed $\eps\ge0$
+\begin{equation}
+ \Delta\to\gp(\sqrt{\tau V},\eps)
+ =\Phi\left(\frac{\sqrt{\tau V}}2-\frac{\eps}{\sqrt{\tau V}}\right)
+ -\ee^\eps\Phi\left(-\frac{\sqrt{\tau V}}2-\frac{\eps}{\sqrt{\tau V}}\right).
+ \label{eq:G}
+\end{equation}
+The limits are zero and one when $K/T\to0$ and $\infty$, respectively. Moreover for any fixed $\eta>0$ and $C<\infty$, uniformly over $1\le K\le T^{1-\eta}$ and $0\le x=c\sqrt{T/(KV)}\le C\sqrt{\ell}$,
+\begin{equation}
+ \Delta=(1+o(1))\sqrt{KV/T}\,g(x),\qquad
+ g(x)=\phi(x)-x\bp(x). \label{eq:mod}
+\end{equation}
+\end{theorem}
+The function $\gp(\mu,\eps)$ is the hockey-stick curve of $\mu$-Gaussian differential privacy~\cite{drs}. So \eqref{eq:G} says that the worst adaptive transcript is asymptotically $\sqrt{\tau V}$-GDP, and that the reference example attains this. For comparison, the central limit theorem for Poisson subsampling with rate $1/T$ and $KT$ steps~\cite{bu,drs} gives $\mu^2=\tau(\ee^{s^2/4}-1)$. The ratio of the two values of $\mu$ is about $5.0$ at $\sigma=1$ and $1.6$ at $\sigma=2$; this is a scaling statement, not a finite comparison. The restriction $x\le C\sqrt\ell$ forces $c\le C\sqrt{\ell KV/T}\to0$, so \eqref{eq:mod} is a small-$\eps$ statement; Feldman and Shenfeld~\cite{approx} develop Gaussian approximations for composition and subsampling in related settings.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{fig-regimes.pdf}
+\caption{Where the benchmark settings of Section~\ref{sec:multi} sit relative to the hypotheses of Theorem~\ref{thm:main}, at $T=1{,}000$. The horizontal axis is $q=s^2/\log T$ and the vertical axis is $\log K/\log T$. Theorem~\ref{thm:main} requires the limit to lie below the curve $r(q)$, which changes form at $q=2/3$. The theorem concerns limits, so a finite setting below the curve is not thereby covered; the twelve markers show only how far each setting is from the boundary.}\label{fig:regimes}
+\end{figure}
+
+\section{A common law obtained by exchanging labels}\label{sec:exchange}
+This section proves the finite inequality behind every upper bound in the paper. The plan has four steps. Lemma~\ref{lem:reduce} reduces any batch size to batches of one hidden representative each. Lemma~\ref{lem:swap} exchanges the target with an ordinary label at a fixed transcript. Lemma~\ref{lem:convex} replaces the resulting adaptive likelihood weights by independent Gaussian ones. Corollary~\ref{cor:finite} combines the three.
+
+\begin{lemma}[One hidden representative per batch]\label{lem:reduce}
+For one pass, draw the following independently of the noise. Select uniformly $T-1$ of the $bT-1$ labels other than the target; call them representatives. Allocate the remaining $bT-T$ labels uniformly to $b-1$ filler places in each of the $T$ batches. Assign the target and the representatives to the $T$ batches by a uniform bijection. The resulting partition into batches is uniform.
+\end{lemma}
+\begin{proof}
+The construction has $\binom{bT-1}{T-1}\cdot\frac{(bT-T)!}{((b-1)!)^T}\cdot T!$ equally likely outcomes, which simplifies to $T\,(bT-1)!/((b-1)!)^T$. An ordered partition of the $bT$ labels into $T$ batches of size $b$ arises from exactly $b^{T-1}$ outcomes: the batch containing the target is determined, any member of each other batch can be its representative, and the filler allocation and bijection are then determined. There are $(bT)!/(b!)^T$ such partitions, and $b^{T-1}(bT)!/(b!)^T=T\,(bT-1)!/((b-1)!)^T$, so every partition has the same probability.
+\end{proof}
+The selection and the filler allocation have the same law under both inputs. Condition on them, independently across fresh passes or once for a reused permutation. At any fixed transcript the filler sum is then a known common translation at each step, because the policy's query is a function of the released prefix. Subtracting it reduces the problem to $T$ labels, one per batch, with batch size one. Integrating the bounds for these conditional experiments is valid by joint convexity of $\sd_\lambda$. The same reduction appears in~\cite[Section~IV-A]{maus}, \cite[Appendix~A.2]{far} and~\cite[Theorem~10(i)]{adapt}.
+
+\paragraph{One pass after the reduction.}
+Freeze the transcript $y=(y_1,\dots,y_T)$ and use its prefixes when evaluating every conditional density. In slot $j$ denote by $a_j$, $b_j$ and $p_{i,j}$ the conditional densities of $y_j$ given $y_{<j}$ when the slot holds the real target, the alternative (the ghost for zero-out, the other version of the record for replacement) and the ordinary label $i$, respectively. The letter $b_j$ denotes a density, distinct from the batch size $b$. Write $r$ for the target position and $\pi(j)$ for the hidden label in slot $j$. Put $m=T-1$, $p_j=p_{\pi(j),j}$ off the target, and define
+\[
+ A=\frac1m\sum_{j\ne r}a_j(y_j)/p_j(y_j),\qquad
+ B=\frac1m\sum_{j\ne r}b_j(y_j)/p_j(y_j).
+\]
+Use $\widetilde P,\widetilde Q$ for the joint laws of transcript and latent assignment. Test functions $f$ see the transcript only.
+\begin{lemma}[Exchange]\label{lem:swap}
+For one pass, $\E_{\widetilde P}B f=\E_{\widetilde Q}A f$ for every bounded measurable $f$ of the transcript. For fresh passes the same holds with $A,B$ replaced by the products over passes of the one-pass weights. For a reused permutation it holds with $A,B$ replaced by the averages over $j\ne r$ of the products of the slot ratios across passes.
+\end{lemma}
+\begin{proof}
+The joint densities of $(\pi,y)$ under $\widetilde P$ and $\widetilde Q$ are
+\[
+ |\Pi|^{-1}a_r\prod_{i\ne r}p_{\pi(i),i}\quad\text{and}\quad |\Pi|^{-1}b_r\prod_{i\ne r}p_{\pi(i),i}.
+\] Multiplying the first by the $j$th summand of $mB$ gives
+\[
+ |\Pi|^{-1}a_rb_j\prod_{i\notin\{r,j\}}p_{\pi(i),i}.
+\]
+ Exchange the target and the label $i_0=\pi(j)$, obtaining an assignment $\pi'$ with the target at $j$ and $i_0$ at $r$. The $r$th summand of $mA$ under $\pi'$ times the $\widetilde Q$-density of $\pi'$ is $|\Pi|^{-1}b_ja_r\prod_{i\notin\{r,j\}}p_{\pi'(i),i}$, the same function of $y$. The densities agree because every factor is evaluated at the same transcript prefix, so the policy issues the same queries. The map $(\pi,j)\mapsto(\pi',r)$ is a bijection between assignments with a marked ordinary position, and both laws of $\pi$ are uniform. Summing gives the identity. For fresh permutations mark a position independently in each pass and multiply. For reuse exchange the same two labels in every pass. The exchange changes no transcript prefix, which is why adaptive policies cause no extra factor.
+\end{proof}
+
+Let $v_a,v_b$ bound the distances, in units of $\sigma$, of the target and the alternative responses from any ordinary response. They are $(s,s/2)$ for zero-out and $(s,s)$ for replacement.
+\begin{lemma}[Convex-order domination]\label{lem:convex}
+Let $\psi:[0,\infty)\to\R$ be convex with $|\psi(x)|\le C(1+x)$. For fresh passes,
+\[
+ \E_{\widetilde Q}\psi(A)\le\E\psi(W_{m,v_a}),\qquad \E_{\widetilde P}\psi(B)\le\E\psi(W_{m,v_b}),
+\]
+with $m=T-1$. For a reused permutation the same holds with $W$ replaced by the single mean $M_{m,\sqrt Kv_a}$ or $M_{m,\sqrt Kv_b}$.
+\end{lemma}
+\begin{proof}
+We treat $A$ under $\widetilde Q$; $B$ under $\widetilde P$ is identical. First take one pass. Let $\mathcal F_k$ be generated by the assignment, the policy coins and $y_1,\dots,y_k$. At an ordinary slot $j$ the query and the responses of the target and of $\pi(j)$ are $\mathcal F_{j-1}$-measurable, and $y_j$ minus its conditional mean is $\N(0,\sigma^2I_d)$ independent of $\mathcal F_{j-1}$. Let $\mu_{a,j}$ and $\mu_{p,j}$ be the sums the slot would release, before noise, if it held the target or $\pi(j)$ (after the reduction of Lemma~\ref{lem:reduce} each slot holds one label). Write $Z_j=(y_j-\mu_{p,j})/\sigma$ and $d_j=(\mu_{a,j}-\mu_{p,j})/\sigma$ for the standardised noise and the standardised difference, put $w_j=\|d_j\|$, let $u_j=d_j/w_j$ if $w_j>0$ and $u_j=e_1$ otherwise, and set $\xi_j=\langle u_j,Z_j\rangle$. The Gaussian density gives
+\[R_j=\frac{a_j(y_j)}{p_j(y_j)}=\exp\big(\langle d_j,Z_j\rangle-\tfrac12\|d_j\|^2\big)=L_{w_j}(\xi_j).\]
+Because $u_j$ is $\mathcal F_{j-1}$-measurable and $Z_j$ is isotropic and independent of $\mathcal F_{j-1}$, $\xi_j$ is standard normal and independent of $\mathcal F_{j-1}$, and $w_j\in[0,v_a]$ is $\mathcal F_{j-1}$-measurable.
+
+\emph{One step.} For $0\le w\le v$ and independent standard normals $\xi,\xi'$ put $\tilde\xi=(w\xi+\sqrt{v^2-w^2}\,\xi')/v$ (for $v=0$ also $w=0$ and the comparison below is an equality). Then $\tilde\xi$ is standard normal, $L_v(\tilde\xi)=L_w(\xi)L_{\sqrt{v^2-w^2}}(\xi')$ and $\E[L_v(\tilde\xi)\mid\xi]=L_w(\xi)$. By conditional Jensen, $\E\chi(x+yL_w(\xi))\le\E\chi(x+yL_v(\xi))$ for every convex $\chi$ of linear growth and constants $x\ge0$, $y\ge0$.
+
+\emph{Backward replacement.} Let $N_k$ be the number of ordinary slots after $k$, and let $\zeta_1,\zeta_2,\dots$ be independent copies of $L_{v_a}(\xi)$, independent of everything else. Define $\psi_k(x)=\E_\zeta\psi\big((x+\zeta_1+\dots+\zeta_{N_k})/m\big)$, the expectation over the copies $\zeta$ alone with the assignment held fixed. Then $\psi_k$ is an $\mathcal F_0$-measurable random function, convex in $x$ and of linear growth. Write $S_k=\sum_{j\le k,\,j\ne r}R_j$. We claim $\E\psi_k(S_k)\le\E\psi_{k-1}(S_{k-1})$ for $k=T,T-1,\dots,1$. If $k=r$ then $S_k=S_{k-1}$ and $N_{k-1}=N_k$, so there is equality. Otherwise $N_{k-1}=N_k+1$ and, conditionally on $\mathcal F_{k-1}$, the one-step comparison with $x=S_{k-1}$, $y=1$ and $w=w_k$ gives
+$\E[\psi_k(S_{k-1}+R_k)\mid\mathcal F_{k-1}]\le\psi_{k-1}(S_{k-1})$.
+Since $\psi_T(S_T)=\psi(A)$ and $\psi_0(0)=\E\psi(M_{m,v_a})$, the one-pass claim follows. The target slot is never replaced; it only enters through the history that determines later $w_j$.
+
+\emph{Several passes.} For fresh passes $A=\prod_eA^{(e)}$. Run the one-pass argument in the last pass conditionally on everything before it, applied to $x\mapsto\psi(Gx)$ with the earlier product $G\ge0$ fixed; this replaces $A^{(K)}$ by an independent copy of $M_{m,v_a}$. The function $x\mapsto\E\psi(xM)$ is again convex, so the earlier passes can be treated in turn. For a reused permutation, $A=m^{-1}\sum_{j\ne r}\prod_eR_{j,e}$ is affine in each individual ratio $R_{j,e}$ with nonnegative coefficients. Replace the ratios one at a time in reverse release order, each time conditioning on the earlier history and on the independent copies already introduced. At the end $A$ becomes $m^{-1}\sum_j\prod_eL_{v_a}(\xi_{j,e})$, and a product of $K$ independent copies of $L_{v_a}$ has the law of $L_{\sqrt Kv_a}$. Integrability: every ordinary-slot ratio has conditional mean one given the earlier history, so, conditionally on the assignment, each product of ratios over a fixed set of slots, taken in release order, has mean one by successive conditioning. Expanding the products of averages (fresh passes) or the average of products (reuse) gives $\E_{\widetilde Q}A=\E_{\widetilde P}B=1$, and the same argument covers the intermediate expressions containing replacement copies. Linear growth of $\psi$ then makes every expectation finite. The mean-one property is also the one used in Corollary~\ref{cor:finite}.
+\end{proof}
+
+\begin{corollary}[Finite comparison]\label{cor:finite}
+For fresh passes write $U=W_{m,v_a}$, $V'=W_{m,v_b}$ with $m=T-1$; for reuse write $U=M_{m,\sqrt Kv_a}$, $V'=M_{m,\sqrt Kv_b}$. For any $0<t<1$,
+\begin{align}
+ \sd_\lambda(P,Q)&\le
+ \frac{\E(U-\lambda(1-t))_+ +\E(1-t-V')_+}{1-t},\label{eq:finite}\\
+ \sd_\lambda(P,Q)&\le \E(U-\lambda)_++e_b,\quad
+ \sd_\lambda(Q,P)\le \E(1-\lambda U)_++\lambda e_b,\quad
+ e_b=\tfrac12\E|V'-1|.\label{eq:absolute}
+\end{align}
+The bound \eqref{eq:finite} also holds for $\sd_\lambda(Q,P)$ with the roles of $v_a$ and $v_b$ exchanged.
+\end{corollary}
+\begin{proof}
+For $0\le f\le1$, $(1-t)Pf=\E_{\widetilde P}(1-t)f\le\E_{\widetilde P}Bf+\E_{\widetilde P}(1-t-B)_+$. By Lemma~\ref{lem:swap}, $\E_{\widetilde P}Bf=\E_{\widetilde Q}Af$, and $\E_{\widetilde Q}Af-\lambda(1-t)Qf\le\E_{\widetilde Q}(A-\lambda(1-t))_+$. Apply Lemma~\ref{lem:convex} to the convex payoffs $(x-\lambda(1-t))_+$ and $(1-t-x)_+$ and divide by $1-t$. For \eqref{eq:absolute}, $|Pf-\E_{\widetilde Q}Af|=|\E_{\widetilde P}f(1-B)|\le\E_{\widetilde P}(1-B)_+=\tfrac12\E_{\widetilde P}|B-1|\le e_b$ because $B$ has mean one, and $|x-1|$ is convex. Then apply the payoffs $(x-\lambda)_+$ and $(1-\lambda x)_+$ to $A$. The reverse form of \eqref{eq:finite} follows by the same argument with $\widetilde P,\widetilde Q$ and $A,B$ interchanged.
+\end{proof}
+
+\begin{remark}[Comparison with clone reductions]\label{rem:clones}
+Clone reductions~\cite{erlingsson,fmt,fs} work differently. In the Gaussian approximate-clone accountant of~\cite{fs}, the target is compared with a reference response through one-radius likelihood ratios, and the filling of the remaining records is paid for by an additive total-variation term (exact clone reductions need no such term). Corollary~\ref{cor:finite} instead uses two-radius ratios ($v_a=s$) and, in \eqref{eq:finite}, no additive charge. The first feature costs accuracy when the two-radius tail matters, as at $\sigma=1$ with one pass, where the exchange bound $6.146$ of Table~\ref{tab:bench} loses even to the bound $5.776$ obtained by revealing the permutation (Section~\ref{sec:multi}). The second makes \eqref{eq:finite} usable when the target $\delta$ is far below any additive approximation error. Table~\ref{tab:bench} shows the exchange bound winning against the published pass-by-pass values at $\sigma=2$ with one, two, three and five passes and at $\sigma=1$ with five, ten and twenty passes; we have no complete explanation of this pattern.
+\end{remark}
+
+\begin{remark}[Looseness when $K$ is comparable to $T$]\label{rem:loose}
+Corollary~\ref{cor:finite} discards the covariance between $A$ and $B$. Take zero-out adjacency and fresh permutations. (With a reused permutation, $U=M_{m,\sqrt Ks}$ tends to zero in probability when $K\asymp T$ while keeping mean one, so $\E(U-\lambda)_+\to1$ and both forms of the corollary become vacuous.) When $K/T\to\tau\in(0,\infty)$ at fixed $s$, $\log U$ is asymptotically normal with variance $\tau V_a$, $V_a=\ee^{s^2}-1$, so the right side of \eqref{eq:finite} is at least $\E(U-\lambda)_+\to\gp(\sqrt{\tau V_a},\eps)$. This exceeds the true limit $\gp(\sqrt{\tau V_0},\eps)$ of Theorem~\ref{thm:fixed}, with $\sqrt{V_a/V_0}=1.122$ at $\sigma=1$ and $1.561$ at $\sigma=2$. Section~\ref{sec:score} recovers the correct constant by projecting the score difference onto the transcript.
+\end{remark}
+
+\section{The rare-event calculation}\label{sec:rare}
+We prove Theorem~\ref{thm:main} by inserting the rare-event estimate of Lemma~\ref{lem:big} into \eqref{eq:finite} and matching it with an explicit test. The central technical point is to preserve the multiplier $c$ inside $H_s(Tc)$: a fixed fractional loss there can change the answer by a power of $T$ when the noise is fixed.
+
+\begin{lemma}[A product of row means]\label{lem:big}
+Under the hypotheses of Theorem~\ref{thm:main}, let $v=s$ or $s/2$, $m=T$ or $T-1$, and $\rho=\ell^{-2}$. For any constant $C_0$,
+\begin{align*}
+ \E(W_{m,v}-1-c+C_0\rho)_+&\le (1+o(1))K H_v(Tc),\\
+ \E(1-\rho-W_{m,v})_+&=o(K H_{s/2}(Tc)).
+\end{align*}
+\end{lemma}
+\begin{proof}
+\emph{Plan.} Clip the entries at a level $D$ well below $T$. The clipped products concentrate within $\rho$ of one, so the lower tail is negligible. In the upper tail, one row with one unclipped entry produces the leading term, and configurations with two or more large entries are smaller by a power of $T$.
+
+Write $L=L_v(Z)$ and let $u=\lim v^2/\ell$, so $u=q$ or $q/4$ and $r(u)\ge r(q)$ because $r$ decreases. Clip each of the $Km$ entries at $D=m/\ell^{16}$, writing $Y=\min(L,D)$, $d_D=\E(L-D)_+$, $p_D=\PP(L>D)$, and $a_D=\E[L\ind_{L>D}]$. For some constant $\zeta>0$,
+\begin{equation}
+ K(a_D+mp_D+\E Y^2/m)=O(T^{-\zeta}).\label{eq:clipp}
+\end{equation}
+Indeed $a_D=\bp((\log D)/v-v/2)$, $Dp_D\le a_D$ and
+\[
+ \E Y^2=\ee^{v^2}\Phi((\log D)/v-3v/2)+D^2p_D.
+\]
+For $u>0$ the first tail is $T^{-B(u)+o(1)}$. Dividing the first term of the second moment by $m$ gives at most $T^{u-1+o(1)}$ if $u\le 2/3$, and at most $T^{-B(u)+o(1)}$ otherwise, by the normal tail inequality. Since $\limsup\log K/\ell<r(q)\le r(u)$, each term in \eqref{eq:clipp} is a negative power of $T$. For $u=0$ the first tail decays faster than every power and the second moment is $T^{o(1)}$.
+
+\emph{Concentration.} Let $Y_e$ denote the clipped row mean in pass $e$, $S=\prod_eY_e$ and $D_e$ the average excess $m^{-1}\sum_j(L_{j,e}-D)_+$ in row $e$, so that $M^{(e)}_{m,v}=Y_e+D_e$. We show that with probability at least $1-\exp(-\Omega(\ell^4))$, $|S-1|\le\rho/4$ and $\max_e|Y_e-1|\le\rho/4$. Let $U_e=Y_e-\E Y_e$. Each $U_e$ is a mean of $m$ independent centred variables bounded by $D$ with variance at most $\E Y^2$. Bernstein's inequality and \eqref{eq:clipp} bound $\PP(|\sum_e U_e|>\rho/32)$ and, with a union bound over $K$ rows, $\PP(\max_e|U_e|>\ell^{-8})$ by $\exp(-\Omega(\ell^8))$. The independent variables $\min(U_e^2,\ell^{-16})$ have total expectation $O(T^{-\zeta})$. The exponential Markov bound at parameter $\ell^{16}$, using $\ee^z\le1+(\ee-1)z$ for $0\le z\le1$, makes the probability that their sum exceeds $\rho/64$ at most $\exp(-\Omega(\ell^{14}))$. Now expand $\log Y_e=\log(1-d_D+U_e)$ using $Kd_D=O(T^{-\zeta})$ and $|\log(1+z)-z|\le z^2$ for $|z|\le1/2$: the sum of the linear terms is at most $\rho/32+O(T^{-\zeta})$ and the quadratic terms at most $2\rho/64$, which gives the claim. These estimates also hold with any one row omitted. Since $W_{m,v}\ge S$, they prove the lower-tail claim, as $H_{s/2}(Tc)\ge\exp(-O(\ell^2))$ by \eqref{eq:H}.
+
+\emph{Upper tail.} Expand $W_{m,v}=\prod_e(Y_e+D_e)$. All terms involving two or more excess rows have total expectation at most $\binom K2 d_D^2$, by independence and $\E Y_e=1-d_D\le1$. The remaining terms are $S+\sum_e D_e S_{-e}$, where $S_{-e}$ omits row $e$. We may cap $S$ and each $S_{-e}$ at $1+\rho$ at expected cost $\exp(-\Omega(\ell^4))$, since their second moments are at most $\exp(K\E Y^2/m)$ and $D_e$ is independent of $S_{-e}$. The resulting hinge is bounded by
+\[
+  (1+\rho)\left(\sum_e D_e-c+O(\rho)\right)_+.
+\]
+When only one entry exceeds $D$, summing its individual hinge gives an upper bound $K H_v(D+m(c-O(\rho)))$ before the factor $1+\rho$. When at least two do, bounding by the sum of excesses costs at most $Kd_D(Km-1)p_D$.
+
+\emph{Relative size of the terms.} Put $h_x=(\log x)/v-v/2$. Direct integration gives
+\[
+ H_v(x)=\phi(h_x)\int_0^\infty(1-\ee^{-vy})\ee^{-h_xy-y^2/2}\dd y
+ \sim\phi(h_x)\frac{v}{h_x(h_x+v)}
+\]
+as $h_x\to\infty$. The error relative to the integral with $\ee^{-y^2/2}$ removed is $O(h_x^{-2})$, by integrating $y^2/2$ against the difference of exponentials. A change $O(\rho)$ in $\log(Tc)$, and the replacement of $Tc$ by $D+m(c-O(\rho))$, change $H_v$ by a factor $1+o(1)$ since $v$ is bounded below and $h_{Tc}=O(\ell)$. This also proves \eqref{eq:constant}. If $u>0$, $H_v(Tc)=T^{-B(u)+o(1)}$, so the two multiple-excess costs are negligible by the strict exponent gap. For $u=0$, $\log a_D$ and $\log H_v(Tc)$ are both asymptotic to $-\ell^2/(2v^2)$, dominating $\ell$ in magnitude, and the squared tail again suffices.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+\emph{Upper bound.} Use \eqref{eq:finite} with $t=\rho$ and Lemma~\ref{lem:big}, interchanging the roles for the reverse direction. Since $\lambda(1-\rho)=1+c-\lambda\rho$, the first bound of the lemma applies with $C_0=\lambda$, and the second applies with $v=v_b$. Dividing by $1-\rho$ costs a factor $1+o(1)$, and $H_{s/2}\le H_s$ because $L_s$ is a mean-preserving spread of $L_{s/2}$.
+
+\emph{Lower bound.} Use the reference example and reject if any standardised observation exceeds $z=\log(Tc)/s+s/2$. At an ordinary slot the exceedance probability is $p=\bp(z)$, at a real special slot $a=\bp(z-s)$, and at a ghost slot $b_0=\bp(z-s/2)$. The exact difference of rejection probabilities with multiplier $\lambda$ is
+\[
+ (1-p)^{K(T-1)}\{1-(1-a)^K-\lambda[1-(1-b_0)^K]\}
+ -c[1-(1-p)^{K(T-1)}].
+\]
+For replacement take $b_0=p$. The difference is at least $K(a-cTp)-O(K b_0+K^2(a+Tp)^2)$. Here $a-cTp=H_s(Tc)$, $a+Tp=O((1+\ell)H_s(Tc))$ by the integral estimate, and $b_0=o(H_s(Tc))$ by the normal tail ratio, since $z-s/2$ exceeds $z-s$ by $s/2$. The error is negligible by \eqref{eq:clipp} and the exponent gap. For the reverse comparison give every real label the same response $-1$, so that the target responds like the ordinary records. The ghost then produces a shift of $1$, with the other input equal to the no-shift law, and the same calculation at $v=s/2$ applies. For reuse, sum the $K$ observations at each slot and divide by $\sqrt K$ before testing; the upper comparison already combines those ratios.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:operational}]
+The first statement restates \eqref{eq:main} with $\Delta_-=o(\Delta_+)$, together with the fact that the reference example has exactly the divergences of the $K$-fold pair of Chua et al.~\cite[Section~VI.B]{maus}. For the reverse statement take one pass and write the reverse divergence of the pair as $\E\big(T^{-1}\sum_{j\le T}X_j\big)_+$ under the no-shift law, where $X_j=L_{s/2}(Z_j)-\lambda L_s(Z_j)$ are independent and identically distributed. Since $L_s=\ee^{-s^2/4}L_{s/2}^2$, maximising $y-\lambda\ee^{-s^2/4}y^2$ over $y\ge0$ gives $X_j\le\ee^{s^2/4}/(4\lambda)<1/4$, because $s^2<4\eps$. Also $\E X_j=1-\lambda=-c$ and $\E X_j^2\le2\ee^{s^2/4}+2\lambda^2\ee^{s^2}\le C_\eps:=2\ee^{\eps}+2\ee^{6\eps}$. For $0<t\le1$, Taylor's theorem gives $\ee^{tx}\le1+tx+\tfrac12t^2x^2\ee^{1/4}$ for $x\le1/4$, so
+\[
+ \E\ee^{tX_j}\le1-tc+\tfrac12t^2\ee^{1/4}C_\eps\le1-\tfrac12tc
+\]
+once $t\le\min\{1,c\,\ee^{-1/4}/C_\eps\}$. As the average of the $X_j$ never exceeds $1/4$, the reverse divergence is at most $\tfrac14\PP(\sum_jX_j>0)\le\tfrac14(1-tc/2)^T$, which is $\ee^{-\Omega(T)}$ with a constant depending only on $\eps$, uniformly over $s^2<4\eps$. Finally $\Delta_-\ge H_{s/2}(Tc)(1+o(1))\ge\exp(-O(\ell^2))$.
+\end{proof}
+
+\begin{lemma}[More noise cannot hurt]\label{lem:mono}
+For every adjacency model, pass structure and $\eps$, the worst divergences $\Delta_+,\Delta_-,\Delta_R$ are nonincreasing in $\sigma$.
+\end{lemma}
+\begin{proof}
+Let $\sigma<\sigma'$ and fix a policy for noise $\sigma'$. Run the mechanism with noise $\sigma$ and a new policy that, before each query, adds independent $\N(0,(\sigma'^2-\sigma^2)I_d)$ coins $R_t$ to each earlier release and feeds the results $y'_t=y_t+R_t$ to the old policy. These coins are independent of the data and of the hidden assignment, so they are admissible policy coins. The process $(y'_t)$ has exactly the law of the noise-$\sigma'$ transcript under the old policy, and it is a measurable function of the noise-$\sigma$ transcript $Y$ together with the complete coin sequence $R$. Divergences cannot increase under post-processing, so the noise-$\sigma'$ divergence is at most that of the pair $(Y,R)$. The coins have the same law $\nu$ under both inputs, so
+\[
+ \sd_\lambda(P_{Y,R},Q_{Y,R})=\int\sd_\lambda(P_{Y\mid R=r},Q_{Y\mid R=r})\,\nu(\dd r).
+\]
+For each fixed $r$ the new policy is an admissible policy at noise $\sigma$, so each integrand, and hence the integral, is at most the noise-$\sigma$ supremum.
+\end{proof}
+
+\paragraph{Inverting a design requirement.}
+For fixed positive $\eps$, fixed $K$ and target $\delta=T^{-\beta}$, $\beta>0$, the asymptotically smallest noise multiplier is
+\begin{equation}
+ \sigma_{\min}\sim\frac{2}{\sqrt{q_\beta\log T}},\qquad
+ q_\beta=2(\sqrt{\beta+1}-\sqrt{\beta})^2. \label{eq:inverse}
+\end{equation}
+With reuse multiply the right side by $\sqrt K$. To derive \eqref{eq:inverse}, solve $B(q)=\beta$ and bracket by nearby constant $q$ values, using Lemma~\ref{lem:mono}. For $K=T^{\kappa+o(1)}$ fresh passes the same conclusion uses $q_{\beta+\kappa}$ provided $\kappa<r(q_{\beta+\kappa})$. For $\beta=1$, $q_\beta\simeq0.343146$. Equation~\eqref{eq:inverse} converges slowly: at $T=10^3$ to $10^6$ with $\delta=10^{-6}$ it asks for $14$--$18\%$ more noise than the certified sufficient values of Table~\ref{tab:onepass}, whereas solving $H_s(Tc)=\delta$ directly lands inside all four certified brackets.
+
+\paragraph{Relation to a one-pass noise floor.}
+Ertan and van Dijk~\cite[Assumption~4.2, Theorem~6.1 and Corollary~6.2]{floor} use a one-radius signal against noise, after subtracting other contributions with auxiliary information. With $M$ batches, their separation bound applies below $1/\sqrt{2\log M}$. One can realise their scalar signal here by setting ordinary responses to zero; our worst case allows nonzero ordinary responses. With $M=T$, $K=1$, fixed $\eps>0$ and $\delta=T^{-\beta}$,
+\[
+ \frac{\sigma_{\min}}{1/\sqrt{2\log T}}\longrightarrow
+  2\sqrt{2/q_\beta}=2(\sqrt{1+\beta}+\sqrt{\beta})>2 .
+\]
+This compares scales for different requirements: the earlier threshold lower-bounds separation, while \eqref{eq:inverse} calibrates the transcript supremum to a prescribed polynomial failure probability. The ratio gives no finite-sample guarantee.
+
+\section{Finite relative brackets at practical batch counts}\label{sec:brackets}
+Theorem~\ref{thm:main} says that $\Delta_+/(KH_s(Tc))\to1$ but gives no rate. This section makes the statement quantitative at specific sizes. For one pass, zero-out and $\eps=1$ we enclose $\Delta_+$ between a lower bound from the reference example and an upper bound from Corollary~\ref{cor:finite}, both evaluated with directed rounding.
+
+\begin{proposition}[Certified one-pass brackets]\label{prop:brackets}
+For one fresh pass, zero-out adjacency, $\eps=1$, $\sigma\in\{1,2\}$ and each batch count $T$ in Table~\ref{tab:brackets},
+\[
+ \mathrm{lower}_T\le\sd_\lambda(P_{\rm ref},Q_{\rm ref})\le\Delta_+\le\mathrm{upper}_T ,
+\]
+where $(P_{\rm ref},Q_{\rm ref})$ is the reference example and $\mathrm{lower}_T$, $\mathrm{upper}_T$ are the certified endpoints printed as \texttt{lower\_lo} and \texttt{upper\_hi} in \texttt{checks/bracket.txt}. Table~\ref{tab:brackets} reports them divided by $H_s(Tc)$; the ratios are formed from the unrounded enclosures and rounded outwards. In particular the reference example understates the worst forward divergence by at most the factor $\mathrm{upper}_T/\mathrm{lower}_T$ shown there.
+\end{proposition}
+\begin{proof}
+The lower bound is the maximum test of Section~\ref{sec:rare} applied to the reference example, with the threshold $z$ chosen by a floating-point search and then fixed; any fixed test gives a valid lower bound. The script evaluates a lower bound on that test's value: it replaces $1-(1-p)^{T-1}$, the probability that some ordinary slot exceeds $z$, by its third Bonferroni upper bound, which avoids cancellation at large $T$ and can only decrease the result. The upper bound is the one-pass bound \eqref{eq:refined} of Appendix~\ref{app:refine}, which is an upper bound for the right side of \eqref{eq:finite} with $v_a=s$, $v_b=s/2$. Its split parameters were chosen by a floating-point search and are verified, together with both bounds and the leading term $H_s(Tc)$, by outward-rounded interval arithmetic in \texttt{checks/bracket.py}.
+\end{proof}
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}r rrrr rrrr@{}}
+\toprule
+&\multicolumn{4}{c}{$\sigma=1$}&\multicolumn{4}{c}{$\sigma=2$}\\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+$T$ & $H_s(Tc)$ & $L/H$ & $U/H$ & $U/L$ & $H_s(Tc)$ & $L/H$ & $U/H$ & $U/L$\\
+\midrule
+$10^{2}$ & $2.754\times10^{-2}$ & 0.6066 & 3.5659 & 5.8783 & $2.813\times10^{-7}$ & 0.2855 & 44.0507 & 154.2552\\
+$10^{3}$ & $1.238\times10^{-3}$ & 0.8066 & 2.1198 & 2.6277 & $2.240\times10^{-13}$ & 0.4369 & 6.2300 & 14.2563\\
+$10^{4}$ & $1.698\times10^{-5}$ & 0.9171 & 1.3413 & 1.4626 & $1.057\times10^{-21}$ & 0.7676 & 2.3932 & 3.1173\\
+$10^{5}$ & $6.781\times10^{-8}$ & 0.9671 & 1.1315 & 1.1699 & $2.762\times10^{-32}$ & 0.9094 & 1.4904 & 1.6387\\
+$10^{6}$ & $7.665\times10^{-11}$ & 0.9875 & 1.0546 & 1.0678 & $3.857\times10^{-45}$ & 0.9659 & 1.1917 & 1.2336\\
+$10^{7}$ & $2.412\times10^{-14}$ & 0.9954 & 1.0226 & 1.0273 & $2.821\times10^{-60}$ & 0.9875 & 1.0769 & 1.0905\\
+$10^{8}$ & $2.089\times10^{-18}$ & 0.9983 & 1.0092 & 1.0108 & $1.067\times10^{-77}$ & 0.9955 & 1.0307 & 1.0354\\
+$10^{10}$ & $3.177\times10^{-28}$ & 0.9997 & 1.0015 & 1.0017 & $2.048\times10^{-119}$ & 0.9994 & 1.0047 & 1.0053\\
+$10^{12}$ & $2.594\times10^{-40}$ & 0.9999 & 1.0003 & 1.0003 & $2.614\times10^{-170}$ & 0.9999 & 1.0007 & 1.0008\\
+\bottomrule
+\end{tabular}
+\caption{Certified one-pass brackets for the worst forward divergence at $\eps=1$, zero-out adjacency. $L$ and $U$ are the certified lower and upper bounds, and $H=H_s(Tc)$ is the leading term of Theorem~\ref{thm:main}, shown to four significant figures. Ratios are rounded outwards: $L/H$ down, $U/H$ and $U/L$ up. The ratio $U/L$ bounds the factor by which the reference example can understate $\Delta_+$. Source: \texttt{checks/bracket.txt}.}\label{tab:brackets}
+\end{table}
+
+At $\sigma=1$ the ratio of the certified bounds falls from $2.6$ at $10^3$ batches to $1.07$ at $10^6$ and keeps decreasing. On the tabulated grid both normalised bounds move toward one (Figure~\ref{fig:brackets}), consistent with the prediction of Theorem~\ref{thm:main} for the true divergence. At $\sigma=2$ the same bounds are far apart at practical sizes. Much of the difference arises because the leading term is a much steeper function of its threshold when the signal $s$ is small: at $T=10^3$ the elasticity $-\dd\log H_s(x)/\dd\log x$ at $x=Tc$ is about $1.6$ for $\sigma=1$ and $7.2$ for $\sigma=2$. Any slack in the upper bound acts as a small shift of the threshold, through the split $t$ in \eqref{eq:finite} and the exponential-moment estimates that Appendix~\ref{app:refine} uses in place of exact convolutions, and at $\sigma=2$ each such shift costs several times more. The convolution method of Section~\ref{sec:multi} is sharper but is implemented only at $T=1{,}000$. The ratios in Table~\ref{tab:brackets} therefore bound the understatement of the reference example; they do not measure it. A closed-form rate for the $o(1)$ in Theorem~\ref{thm:main} remains open.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\linewidth]{fig-brackets.pdf}
+\caption{Certified one-pass brackets for the worst forward divergence $\Delta_+$ at $\eps=1$, divided by the leading term $H_s(Tc)$ of Theorem~\ref{thm:main}. Upper markers come from Corollary~\ref{cor:finite} through \eqref{eq:refined}; lower markers come from the maximum test on the reference example. The true value of $\Delta_+/H_s(Tc)$ lies between the two markers at each $T$ and tends to one.}\label{fig:brackets}
+\end{figure}
+
+\section{Many passes at vanishing noise}\label{sec:critical}
+We use zero-out and fresh passes. Lemma~\ref{lem:transfer} reduces the adaptive problem to a scalar experiment, and Lemma~\ref{lem:exp} expands its characteristic function. We give the calculation in our parametrisation to fix constants, including sequences on either side of the breakpoint $q=2/3$. Lemma~\ref{lem:bridge} then compares the one-shift-per-pass experiment directly with the independent contamination model of~\cite{dj}.
+Let $s\to\infty$, $s^2/\ell\to q\in[0,2]$, and first assume $h=(\ell-s^2/2)/s\to+\infty$. Put
+\[
+ A_T=\bp(h),\quad C_T=\frac{\ee^{s^2}}T\Phi(h-s),\quad
+ J_T=A_T+C_T,\quad d_T=\phi(h)/s .
+\]
+These are the first tail moment of $L_s$ above $T$, the second moment truncated below $T$ divided by $T$, their sum, and a density scale. In particular $J_T\to0$ and $TJ_T\to\infty$. For the latter, $TJ_T=\E[L_s\min(L_s,T)]$ and under the size-biased law $L_s$ tends to infinity in probability. For the former use $A_T\to0$ and split $C_T$ under that law at $T\ee^{-hs/2}$.
+
+\begin{lemma}[Reduction at bounded accumulated cost]\label{lem:transfer}
+If $KJ_T=O(1)$, the two worst divergences differ from $F_\lambda(\log W_{T,s})$ and $R_\lambda(\log W_{T,s})$ by $o(1)$, respectively.
+\end{lemma}
+\begin{proof}
+For $m=T-1,T$, Cauchy--Schwarz bounds $\E|W_{m,s/2}-1|$ by
+$\sqrt{(1+(\ee^{s^2/4}-1)/m)^K-1}$. This tends to zero. Indeed $\ee^{s^2/4}/(TJ_T)\to0$: for $q<2/3$ use $C_T\sim \ee^{s^2}/T$, at $q=2/3$ use $\Phi(h-s)=T^{-o(1)}$, and for $q>2/3$ use $A_T=T^{-B(q)+o(1)}$ with $B(q)<1-q/4$. Coupling by adjoining one entry per row gives $\E|W_{T,s}-W_{T-1,s}|\le2K/T=o(1)$ by telescoping and independence. Apply \eqref{eq:absolute}. For the lower bound use the two likelihoods in \eqref{eq:means}, replacing $W_{T,s/2}$ by $1$ in the payoffs at $o(1)$ cost.
+\end{proof}
+
+\begin{lemma}[Characteristic exponent]\label{lem:exp}
+For fixed real $t$ put $G_t(x)=(1+x)^{\ii t}-1-\ii tx$, $x\ge0$. Then
+\begin{equation}
+ \E M_{T,s}^{\ii t}=1+T\E G_t(L_s/T)+o(J_T).\label{eq:expansion}
+\end{equation}
+\end{lemma}
+\begin{proof}
+Extend $x^{\ii t}$ on $[1/2,\infty)$ to a bounded function $f$ with three bounded continuous derivatives on the real line. The probability $M_{T,s}<1/2$ is $o(J_T)$ by clipping at $T/\ell^3$ and applying Bernstein's inequality. The clipping bias vanishes since $h-3\log\ell/s\to\infty$ and the clipped variance divided by $T$ is at most $\ell^{-3}$. Write $X_i=(L_i-1)/T$, and $z_i=1+\sum_{j<i}X_j$. Uniformly in $i$, $\E|z_i-1|\le\sqrt{C_T}+2A_T$ by dropping entries larger than $T$ and centring. For $g_z(x)=f(z+x)-f(z)-xf'(z)$,
+\[
+ |g_z(x)-g_1(x)|\le C_t\min(1,|z-1|)\min(x^2,|x|).
+\]
+This follows by Taylor's formula for small $x$ and bounded derivatives otherwise. Telescope $f$ over the increments. Each linear term integrates to zero and $T\E\min(X_i^2,|X_i|)=O(J_T+1/T)$. Independence of $z_i,X_i$ makes the replacement of $z_i$ by 1 cost $o(J_T)$. Finally $|g_1'(x)|\le C_t\min(|x|,1)$, so shifting $X_i$ to $L_i/T$ costs $O(1/T)$ after summation.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:phase}]
+There is a convenient exact identity for the density of $L_s/T$:
+\begin{equation}
+ T\,\PP(L_s/T\in\dd x)=d_T x^{-1-\alpha_T}
+ \exp\left(-\frac{(\log x)^2}{2s^2}\right)\dd x,\qquad
+ \alpha_T=\ell/s^2+1/2. \label{eq:density}
+\end{equation}
+Furthermore $A_T/d_T=s\bp(h)/\phi(h)$ and $C_T/d_T=s\Phi(h-s)/\phi(h-s)$. We consider three possibilities.
+
+\emph{Gaussian range, $0\le q\le2/3$.}
+$A_T=o(C_T)$ and $d_T=o(C_T)$, by the two ratios and the normal tail estimate. When $q=2/3$, $h-s=o(s)$, so the second ratio still diverges even if $h-s\to-\infty$. On $(0,1]$ the second-moment measure in \eqref{eq:density}, normalised by $C_T$, concentrates at zero. For $q>0$ the mass on every $[a,1]$, $a>0$, is $O_a(d_T/C_T)$. For $q=0$ use the $L_s^2$ tilt, under which $\log(L_s/T)$ is normal with mean $3s^2/2-\ell$ and variance $s^2$. Thus $T\E G_t(L_s/T)/C_T\to-(t^2+\ii t)/2$. Whenever $KC_T\to v<\infty$, independence, \eqref{eq:expansion} and the continuity theorem give $Z\sim\N(-v/2,v)$. At $s^2=(2/3)\ell$ the factor $\Phi(h-s)$ is exactly $1/2$, which produces the half variance; retaining $C_T$ covers the entire transition around that value.
+
+\emph{Jump range, $2/3<q<2$.}
+Now $J_T/d_T\to(\alpha-1)^{-1}+(2-\alpha)^{-1}$. The integrand in \eqref{eq:density} times $G_t$ is dominated after division by $d_T$ by integrable powers at both ends, since $1<\alpha<2$. When $Kd_T\to\tau$, we obtain \eqref{eq:jump}. Its exponent is continuous at zero. The change of variable $y=\log(1+x)$ gives a L\'evy measure on positive jumps, with compensation $x=\ee^y-1$. The integral converges absolutely at both ends and defines a non-Gaussian law for $\tau>0$.
+
+\emph{Escape of mass, $q=2$ and $h\to\infty$.}
+$C_T=o(A_T)$, $d_T=o(A_T)$, and the first-moment measure above 1 normalised by $A_T$ puts vanishing mass on every bounded interval. Since $G_t(x)/x\to-\ii t$, the limiting $Z$ is the constant $-v$ when $KA_T\to v<\infty$. This gives $1-\ee^{-v}$ and $(1-\lambda \ee^{-v})_+$. Ditzhaus and Janssen~\cite[Theorem~4.10]{dj} identified loss of likelihood mass at the sparse endpoint for independent contamination, and the second statement of \cite[Theorem~A.3]{far} treats growing fresh pass counts $K=o(\sqrt\ell)$ for shuffling; the argument here allows any $K$ with $KA_T$ bounded. The fixed-count normalisation matters here: at one pass and $s=\sqrt{2\ell}$, the next paragraph gives a limiting null log likelihood of $\log(1/2)$ for one compulsory shift, whereas the corresponding independent-contamination value is $-1/2$. Using bounded payoffs in \eqref{eq:profiles} retains the effect of rare events even when the likelihood loses mass in the weak limit.
+
+In each case bounded continuous functions in \eqref{eq:profiles} give convergence by Lemma~\ref{lem:transfer}. When $KJ_T\to\infty$, restrict to a prefix of passes with arbitrarily large fixed limiting accumulated cost. In the Gaussian and deterministic cases $Z\to-\infty$ in probability as that cost grows. In the jump case the mean per unit $\tau$ is $\int_0^\infty[\log(1+x)-x]x^{-1-\alpha}\dd x<0$ and the variance per unit is $\int_0^\infty\log^2(1+x)x^{-1-\alpha}\dd x<\infty$, by differentiating the exponent at zero; Chebyshev gives the same conclusion. This proves the theorem, including both extremes of $K/K_*$.
+\end{proof}
+
+\paragraph{The one-pass boundary.}
+If $s-\sqrt{2\ell}\to z\in\R$ and $K$ is fixed, $M_{T,s}\to\Phi(-z)$ in probability. To see this, drop entries above $T$: their probability of occurring is at most $T\bp(h+s)=o(1)$, the retained mean is $\Phi(h)$ and its variance is at most $C_T=o(1)$. The ghost product still converges to one in $L^1$. The exchange upper bound and reference lower bound thus recover the limits $1-\Phi(-z)^K$ and $(1-\lambda\Phi(-z)^K)_+$, which \cite[Theorem~4]{far} already obtained for fixed fresh pass counts. For $K\to\infty$ here, monotonicity in the number of passes gives both limits one. For $s-\sqrt{2\ell}\to+\infty$, Lemma~\ref{lem:mono} and the one-pass boundary give the same result. For reused permutations the boundary uses $\sqrt K s$ and one pass.
+
+\paragraph{Comparison with independent sparse signals.}
+In the independent Gaussian contamination model of~\cite{dj}, put $n=KT$, signal probability $1/T$ and signal shift $s$. At the power-law level $K=T^{\kappa+o(1)}$ gives sparsity exponent $\beta=1/(1+\kappa)$ and signal parameter $q/[2(1+\kappa)]$. Equating the latter to $\beta-1/2$ or $(1-\sqrt{1-\beta})^2$, the two branches of the detection boundary~\cite{ingster,dj04}, gives precisely $\kappa=r(q)$ on the respective branches. Here $\beta$ denotes sparsity, separately from the design exponent in \eqref{eq:inverse}. The breakpoint $\beta=3/4$, the half variance and the shape of the jump measure are already present there~\cite{cjj,dj}, and Cai and Wu~\cite{detect} treat optimal detection against a general null. On the curved branch $\sqrt{1-\beta}=(2-q)/(2+q)$. With $y=\log(1+x)$ the density in \eqref{eq:jump} is proportional to $\ee^y(\ee^y-1)^{-1-\alpha}$, as in that independent model. The hidden training example places exactly one shift per pass. The following bound explains why the independent model nevertheless appears. It complements existing comparisons of random allocation and subsampling~\cite{alloc,approx,trade}; \cite{trade} studies independent random allocation rather than equal-size batches.
+
+\begin{lemma}[Comparison of the two signal experiments]\label{lem:bridge}
+Let $L_i$ be independent copies of any nonnegative mean-one likelihood ratio under a reference law. For $T\ge2$ let $M=\sum_{i=1}^T L_i/T$ and $I=\prod_{i=1}^T(1+(L_i-1)/T)$. Put $J=\E[L_1\min(1,L_1/T)]$. Then
+\[
+ \E(\sqrt M-\sqrt I)^2\le C J^{3/2}
+\]
+with an absolute constant $C$. For $K$ independent rows the two alternative laws have total variation distance at most $C'\sqrt{KJ^{3/2}}$.
+\end{lemma}
+\begin{proof}
+Set $Y_i=\min(L_i,T)+\E(L_i-T)_+$ and $e_i=L_i-Y_i$. Then $\E Y_i=1$, $\E|e_i|\le2J$ and $\Var(Y_i)/T\le J$. Denote the corresponding clipped and recentred versions of $M$ and $I$ by $M',I'$. Orthogonality of products of centred variables on different index sets gives
+$\E(I'-M')^2=(1+\Var(Y_i)/T^2)^T-1-\Var(Y_i)/T=O(J^2)$.
+On expanding $I$ about $I'$, terms containing at least two factors $e_i/T$ have total $L^1$ norm at most $\ee^{2J}-1-2J=O(J^2)$. The first-order part after subtracting $M-M'$ has norm at most $2J\sqrt{\ee^J-1}$ by independence and the second moment of the remaining product. Thus $M-I=D+E$ with $\E D^2=O(J^2)$ and $\E|E|=O(J^{3/2})$. Also $\PP(M<1/2)=O(J)$ by Chebyshev for $M'$ and Markov for $M-M'$. On this exceptional set use $(\sqrt M-\sqrt I)^2\le |D|+|E|$ and Cauchy--Schwarz. Elsewhere use $2|E|$ when $|E|\ge |D|$, and $8D^2$ otherwise. Tensorise the square-root affinity and apply Cauchy--Schwarz.
+\end{proof}
+For $L=L_s$, $J=J_T$, so this distance vanishes throughout the bounded-cost regimes of Lemma~\ref{lem:transfer}. The lemma concerns a reference experiment with a shift of \emph{two} clipping radii for zero-out. Substituting the usual one-radius Poisson accountant for shuffled training would change that shift and can understate the loss.
+
+\section{A time-ordered expansion at fixed noise}\label{sec:score}
+When both likelihoods fluctuate on the scale of interest, the separate bounds in \eqref{eq:absolute} can discard a leading covariance (Remark~\ref{rem:loose}). We retain it by first projecting the difference of the two scores onto the released transcript. Throughout this section $s>0$ is fixed and permutations are fresh. We fix the policy seed. All one-pass estimates are uniform in the incoming history, the data, the policy, the batch size and the dimension. Moment constants $C_p$ may depend on $s$ and $p$. The finite certificates in Sections~\ref{sec:finite} and~\ref{sec:multi} do not use this section.
+
+\begin{lemma}[Projected first-order term]\label{lem:score}
+In one pass with $m=T-1$, form
+\[
+ S=\frac1m\sum_{j\ne r}d_j,\qquad d_j=(a_j-b_j)/p_j .
+\]
+Under $\widetilde Q$, conditional on the assignment (including the fillers), these summands are martingale differences in release order. For each fixed $p\ge2$,
+\begin{equation}
+ \frac{dP}{dQ}-1=\E_{\widetilde Q}[S\mid y]+R(y),\qquad
+ \|R\|_{L^p(Q)}\le C_p/T. \label{eq:score}
+\end{equation}
+\end{lemma}
+\begin{proof}
+First fix the fillers as in Lemma~\ref{lem:reduce}. At an ordinary slot the current conditional density is $p_j$, so $d_j$ has conditional mean zero. The Gaussian ratio formula \eqref{eq:means} bounds all fixed positive moments of each ratio under its denominator law, uniformly over all histories. From Lemma~\ref{lem:swap}, $Pf=\E_{\widetilde P}Bf-\E_{\widetilde P}f(B-1)=\E_{\widetilde Q}Af-\E_{\widetilde P}f(B-1)$ and $Qf=\E_{\widetilde Q}Bf-\E_{\widetilde Q}f(B-1)$. Since $S=A-B$, for every bounded transcript function $f$,
+\begin{equation}
+ (P-Q)f=\E_{\widetilde Q} f S
+ -(\E_{\widetilde P}-\E_{\widetilde Q})f(B-1).\label{eq:split}
+\end{equation}
+
+\emph{Reindexing the last difference.}
+The two joint densities differ only at the target slot, so
+\[
+ (\E_{\widetilde P}-\E_{\widetilde Q})f(B-1)=\sum_\pi|\Pi|^{-1}\!\int f\,(B-1)\,(a_j-b_j)\prod_{i\ne j}p_{\pi(i),i}\dd y,
+\]
+where $j$ denotes the target slot of $\pi$. Group the terms by $j$. When $j=1$ keep the term as it is: it equals $\E_{\widetilde Q}$ of $f\cdot m^{-1}d'_1H$ restricted to $\{r=1\}$, with the notation below. When $j>1$, replace the term by its average over the $j-1$ choices of a slot $r<j$, and for each such $r$ exchange the target with the ordinary label $i_0=\pi(r)$. This maps assignments with target $j$ bijectively onto assignments $\pi'$ with target $r$ and $\pi'(j)=i_0$. In the new assignment, under $\widetilde Q$, put
+\[
+ h_i=b_i/p_i-1\ (i\ne r),\qquad H=\sum_{i\ne r}h_i,\qquad
+ g_{rj}=p_{\pi'(j),r}/b_r,\qquad d'_1=(a_1-b_1)/b_1 .
+\]
+At the fixed transcript every density uses the same prefix before and after the exchange. The factor $(a_j-b_j)\prod_{i\ne j}p_{\pi(i),i}$ equals $d_j\,g_{rj}$ times the $\widetilde Q$-density of $\pi'$, because $p_{i_0,j}$ becomes the ordinary density at $j$ and $p_{i_0,r}=g_{rj}b_r$. In $m(B-1)=\sum_{i\ne j}(b_i/p_{\pi(i),i}-1)$ the terms outside $\{r,j\}$ give $H-h_j$, and the term at $r$ gives $b_r/p_{i_0,r}-1=1/g_{rj}-1$. Multiplying, the integrand becomes $f\,m^{-1}d_j\{g_{rj}(H-h_j)+1-g_{rj}\}$ against the $\widetilde Q$-density of $\pi'$. Summing over $j$ and $r$, the difference of the two integrals is exactly $\E_{\widetilde Q}fD$, where
+\begin{equation}
+ D=\frac1m\left[
+ \ind_{\{r=1\}}d'_1H+
+ \sum_{j>r}\frac{d_j}{j-1}
+ \{g_{rj}(H-h_j)+1-g_{rj}\}\right]. \label{eq:earlier}
+\end{equation}
+The weights $1/(j-1)$ come from the averaging. The exchanged target position $r$ is not uniform under this averaging, and it need not be, because \eqref{eq:earlier} is an exact identity for every assignment. The file \texttt{checks/exchange.py} verifies \eqref{eq:split} and \eqref{eq:earlier} by exact rational enumeration for $T=2,\dots,5$.
+
+\emph{Estimation before projection.}
+We use the martingale difference bound
+\[
+ \Big\|\sum_i X_i\Big\|_p\le C_p\Big(\sum_i\|X_i\|_p^2\Big)^{1/2}.
+\]
+Indeed the Taylor remainder for $|x+y|^p$ after the linear term is at most $C_p(|x|^{p-2}y^2+|y|^p)$. The linear term has expectation zero for a partial sum followed by its next difference. Summing and applying H\"older gives $M^p\le C_p(M^{p-2}A^2+A^p)$, where $M$ is the largest prefix norm and $A^2=\sum_i\|X_i\|_p^2$. This proves the bound.
+
+Conditional on the new assignment, $\|H\|_{2p}\le C_p\sqrt T$. In the part of \eqref{eq:earlier} multiplying $H$, $g_{rj}$ is known before slot $j$ because $r<j$. Hence
+\[
+ \Big\|\sum_{j>r}\frac{d_jg_{rj}}{j-1}\Big\|_{2p}
+ \le C_p\Big(\sum_{j>r}(j-1)^{-2}\Big)^{1/2}\le C_p/\sqrt r .
+\]
+H\"older bounds the products with $H$. Each $d_j(1-g_{rj}-g_{rj}h_j)$ has bounded $p$th norm by the uniform moment bounds, so their weighted sum costs at most $C_p(1+\log(T/r))$. Thus under $\widetilde Q$ conditional on target $r$,
+\[
+ \|D\|_{p\mid r}\le\frac{C_p}m
+ \left(\ind_{\{r=1\}}\sqrt T+\sqrt{T/r}+1+\log(T/r)\right).
+\]
+
+\emph{Projection onto the transcript.}
+We need the average of these norms; averaging their $p$th powers could lose the required rate. Let $Q_r$ be the transcript law given target slot $r$ and $w_r=dQ_r/dQ$. Since $Q=T^{-1}\sum_jQ_j$, convexity of the reciprocal gives $w_r\le T^{-1}\sum_j dQ_r/dQ_j$. Couple assignments with target $r$ and $j$ by swapping those slots. Let $Z$ be the component likelihood ratio on the coupled space under the denominator law with target $j$. Only the two slot densities change at a fixed transcript. Conditioning first at the later slot and then at the earlier one bounds every fixed positive moment of $Z$. As $dQ_r/dQ_j=\E[Z\mid y]$ under this law,
+\[
+ \E_{Q_r}(dQ_r/dQ_j)^p=\int(dQ_r/dQ_j)^{p+1}\dd Q_j
+ \le \E Z^{p+1}\le C_p .
+\]
+Thus $\sup_r\|w_r\|_{L^p(Q_r)}\le C_p$ for every fixed $p\ge2$. Set $D_r=\E_{\widetilde Q}[D\mid y,r]$. Conditional Jensen and H\"older give
+\[
+ \|w_r D_r\|_{L^p(Q)}^p=\E_{Q_r} w_r^{p-1}|D_r|^p
+ \le C_p\|D\|_{2p\mid r}^p.
+\]
+The remainder in \eqref{eq:score} is $-\E_{\widetilde Q}[D\mid y]=-T^{-1}\sum_r w_rD_r$. Apply the triangle inequality and average the preceding norm bounds. The averages of $\sqrt{T/r}$ and $\log(T/r)$ are bounded by 2 and 1, respectively. This gives $C_p/T$. Finally, the filler allocation has the same prior law on both inputs. Passing from the joint likelihood of fillers and observations to the observed likelihood takes a conditional expectation under the denominator law. The tower property preserves the projected score and Jensen preserves the remainder bound.
+\end{proof}
+
+\begin{lemma}[The exact variance ceiling]\label{lem:geom}
+At every history $\E[d_j^2\mid\text{past},\pi]\le V$ with the constants of Theorem~\ref{thm:fixed}. The reference responses attain equality.
+\end{lemma}
+\begin{proof}
+Measure vectors in units of noise. For special means $a,b'$ and ordinary mean $x$, set $A=\|a-x\|^2$, $B=\|b'-x\|^2$, $C=(a-x)\cdot(b'-x)$. Gaussian integration gives $\ee^A+\ee^B-2\ee^C$. In zero-out take $b'=0$, $u=\|a\|$, $v=\|x\|$, $z=-a\cdot x$. The expression is $\ee^{v^2}(\ee^{u^2+2z}+1-2\ee^z)$. This convex quadratic in $\ee^z$ has its larger endpoint at $z=uv$, since the endpoint difference is $4\ee^{v^2}\sinh(uv)(\ee^{u^2}\cosh(uv)-1)$. At that endpoint the bracket is $(\ee^{uv}-1)^2+(\ee^{u^2}-1)\ee^{2uv}$, increasing in both arguments. Set $u=v=s/2$.
+
+For replacement let $U=s^2$, $u=U-A$, $v=U-B$, $w=U-u-v$, $t=\sqrt{uv}$. We have $C\ge w/2$ by the diameter bound. The parallelogram identity gives $\|a+x\|^2\le u$, $\|b'+x\|^2\le v$, so $\|a-b'\|^2\le u+v+2t$ and $C\ge w-t$. The desired bound is equivalent to
+\[
+ (\ee^u-1)(\ee^v-1)\ge 1+\ee^{-w}-2\ee^{C-w}.
+\]
+For $w\ge2t$ the right side is at most $(1-\ee^{-t})^2\le uv$. For $0\le w\le2t$ it is at most $(1-\ee^{-w/2})^2\le uv$. For $w<0$ use the same square and $-w\le\min(u,v)$. Antipodal $a,x$ and $b'=x$ attain equality.
+\end{proof}
+
+\subsection{Composition on the scale of the number of batches}
+Let $\mathcal F_{e-1}$ contain the past releases and let $D_e=dP_e/dQ_e-1$ for the conditional laws of pass $e$. Under $Q$, Lemmas~\ref{lem:score} and~\ref{lem:geom} give
+\[
+ \E[D_e\mid\mathcal F_{e-1}]=0,\quad
+ \E[D_e^2\mid\mathcal F_{e-1}]\le v_T=V/m+C T^{-3/2},\quad
+ \E[|D_e|^p\mid\mathcal F_{e-1}]\le C_p T^{-p/2}.
+\]
+Indeed the $m$ ordinary differences are orthogonal conditional on the assignment. Hence $\|S\|_2^2\le V/m$, while the martingale bound gives $\|S\|_p=O(T^{-1/2})$. Projection contracts both norms. The cross term with $R$ costs $O(T^{-3/2})$. These arguments apply to either order of the inputs.
+
+For the reference pair the pass variance is $V/T+O(T^{-3/2})$. Under the no-shift law write $M_a,M_b$ for the two likelihoods in the chosen order, one of them 1 for replacement. The variance in question is $\E[(M_a-M_b)^2/M_b]$. The numerator has expectation $V/T$ and $L^2$ norm $O(1/T)$ by independence across slots. Jensen bounds negative moments of $M_b$. Hence
+$\|1/M_b-1\|_2\le\|1/M_b\|_4\|M_b-1\|_4=O(T^{-1/2})$.
+
+To bound an arbitrary policy, enlarge the probability space under $Q$ by independent fair signs $\xi_e$. Write $v_e=\E[D_e^2\mid\mathcal F_{e-1}]$ and put
+\[
+ 1+\widehat D_e=(1+D_e)
+ \left(1+\xi_e\sqrt{(v_T-v_e)/(1+v_e)}\right).
+\]
+The extra factors are positive for large $T$. Their product has conditional mean one given the original path, while the original filtration is retained. Jensen therefore bounds the original expected convex payoff from above by the augmented one. Given the augmented past, $1+\widehat D_e$ has mean one and second moment $(1+v_e)(1+(v_T-v_e)/(1+v_e))=1+v_T$. Its centred third and fourth absolute moments are $O(T^{-3/2})$ and $O(T^{-2})$.
+
+Suppose $K/T\to\tau\in(0,\infty)$. For fixed $t$, each conditional characteristic function of $\widehat D_e$ is $1-t^2v_T/2+O_t(T^{-3/2})$. Iterating from the last pass gives total error $O_t(KT^{-3/2})$ from the $K$th power of the deterministic term. Thus $\sum_e\widehat D_e$ converges in law to $\N(0,\tau V)$. Orthogonality gives $\|\sum_e(\widehat D_e^2-v_T)\|_2^2=O(K/T^2)$. Also $\E\sum_e|\widehat D_e|^3=O(KT^{-3/2})$, so the maximum absolute increment tends to zero in probability. Taylor expansion of the logarithm gives
+\[
+ \sum_e\log(1+\widehat D_e)\ \Longrightarrow\ \N(-\tau V/2,\tau V).
+\]
+The augmented likelihood has mean one. We can therefore apply the bounded minimum in \eqref{eq:profiles} and integrate the limiting normal density to obtain \eqref{eq:G} as an upper bound. The reference pair has the same limit without the added signs, by its variance calculation. For $K/T\to0$ the second moment of the original likelihood is at most $(1+v_T)^K\to1$. For $K/T\to\infty$ use the reference pair on a prefix of $\lfloor aT\rfloor$ passes and let $a\to\infty$ in \eqref{eq:G}.
+
+\subsection{A relative normal approximation}
+Absolute accuracy of a normal approximation need not suffice for rare privacy losses. The next lemma is a moderate-deviation statement for martingale hinges in the spirit of Cram\'er-type results for martingales~\cite{gh,fgl}; we give a self-contained proof in the form needed.
+\begin{lemma}\label{lem:moderate}
+Let $X_1,\ldots,X_N$ be martingale differences with conditional variances one and conditional absolute moments bounded by deterministic constants of every fixed order, uniformly in $i,N$. Uniformly for $0\le x\le C\sqrt{\log N}$,
+\[
+ \E\left(N^{-1/2}\sum_i X_i-x\right)_+=(1+o(1))g(x).
+\]
+For conditional variances at most one the same upper bound holds.
+\end{lemma}
+\begin{proof}
+In the inequality case add independent fair signs times the predictable square roots of the variance shortfalls, leaving the original process unchanged. Conditional on the old path, Jensen bounds the old payoff by the new one.
+
+For the equality case, truncate each variable at absolute value $N^{1/8}$, conditionally centre it and rescale it to conditional variance one. For $j=1,2$ and $p>2$, the discarded conditional $j$th absolute moment is at most $C_p N^{-(p-j)/8}$. The centring and scale corrections are thus $O(N^{-A-1})$ for any prescribed $A$ by choosing $p$ sufficiently large. The hinge is 1-Lipschitz, so the expected normalised payoff changes by $O(N^{-A})$. Since $g(x)\asymp\phi(x)/(1+x)^2$, choose $A>C^2/2+1$. The modified variables, still denoted by $X_i$, remain adapted to the original filtration and are bounded by $2N^{1/8}$ for large $N$.
+
+Put $u=x/\sqrt N$ and $\psi_i(u)=\log\E[\exp(u X_i)\mid\mathcal F_{i-1}]$ for the filtration of the array. Uniform Taylor estimates give $\psi_i=u^2/2+O(u^3)$, $\psi'_i=u+O(u^2)$, $\psi_i''=1+O(u)$ because $2uN^{1/8}=o(1)$ and the third absolute moments are uniformly bounded. Tilt the joint law by $\prod_i\exp(u X_i-\psi_i)$. Each factor has conditional mean one under the original law, so later factors integrate out. Under the tilted law $Z_i=X_i-\psi'_i$ are martingale differences with conditional variances $1+O(u)$ and uniformly bounded third absolute moments.
+
+We show that $Y=N^{-1/2}\sum X_i-x$ under the tilt has distribution function within $O(N^{-1/10})$ of $\Phi$. For a smooth step with transition width $a=N^{-1/10}$ and derivatives of orders $j=1,2,3$ bounded by $C_j a^{-j}$, replace $Z_i/\sqrt N$ by independent $\N(0,1/N)$ variables from last to first. Condition on the earlier history and the already substituted independent normals. Taylor expansion cancels the linear terms. The conditional variance difference costs $O(u/(Na^2))$ and the cubic remainder costs $O(N^{-3/2}/a^3)$ per step. Sandwich an indicator between two such smooth steps, obtained by convolution with a fixed smooth probability density scaled to $[0,a]$ and by translation. The normal interval cost is $O(a)$. The displacement from the predictable means is bounded pathwise by $O(x^2/\sqrt N)$. The total error is therefore
+\[
+ O\big(a+u/a^2+N^{-1/2}/a^3+x^2/\sqrt N\big)=O(N^{-1/10}).
+\]
+
+Undoing the tilt bounds the hinge expectation above and below by
+\[
+ \ee^{-x^2/2\,\pm\,C' x^3/\sqrt N}\,\E_{\rm tilt}\{Y_+\ee^{-xY}\},
+\]
+since the error from $\sum_i\psi_i(u)$ is bounded uniformly on paths. For $x\ge1$ the integrand has total variation $2/(\ee x)$ and its normal expectation is $\ee^{x^2/2}g(x)\asymp(1+x)^{-2}$. The relative error is $O(N^{-1/10}x)=o(1)$. For $x\le1$ truncate the integrand at a fixed large argument and use the uniform second moment of $Y$ under the tilt, which follows from orthogonality of the $Z_i$ and the displacement bound. Letting the truncation grow gives uniform convergence in this range as well.
+\end{proof}
+
+\begin{proof}[Proof of \eqref{eq:mod}]
+Write $L_k=\prod_{e\le k}(1+D_e)$. For fixed $p\ge2$ and $k\le K\le T^{1-\eta}$, iterating $\E[(1+D_e)^p\mid\mathcal F_{e-1}]\le1+C_p/T$ gives $\|L_k\|_p\le C_p$. The conditional moment bounds and the martingale estimate applied to $L_{e-1}D_e$ give $\|L_k-1\|_p\le C_p\sqrt{k/T}$. Applying the estimate once more yields
+\[
+ \Big\|L_K-1-\sum_{e\le K}D_e\Big\|_p
+ =\Big\|\sum_{e\le K}(L_{e-1}-1)D_e\Big\|_p
+ \le C_p\Big(\sum_{e\le K}(e-1)/T^2\Big)^{1/2}\le C_p K/T .
+\]
+
+Lift each pass to its hidden assignment and fillers under $Q$. At a fixed transcript, the joint density factors by pass into the independent allocation probabilities times the conditional observation densities. Each such density uses only the current allocation and the released history. The conditional mean of $S_e$ given all releases thus equals its conditional mean given releases through pass $e$. Equation~\eqref{eq:score} replaces $\sum D_e$ by $\E[\sum S_e\mid y]$ up to another $O(K/T)$ in $L^p$. Jensen removes the projection in an upper bound for the hinge. Conditional on all assignments and fillers, the $N=K(T-1)$ ordinary differences divided by $\sqrt V$ satisfy Lemma~\ref{lem:moderate} with variances at most one, with any intervening target observations included in the history before the next ordinary slot. The scale of the resulting upper bound is $\sqrt{KV/m}$.
+
+For the lower bound, under the no-shift law expand both products in \eqref{eq:means} by the same martingale estimate. Their difference at multiplier $\lambda$ equals $-c$ plus the sum of the $N=KT$ single-slot likelihood differences divided by $T$, up to $L^p$ error $O(K/T+c\sqrt{K/T})$. The differences are independent with variance $V$ in either order. Apply Lemma~\ref{lem:moderate} at scale $a_T=\sqrt{KV/T}$.
+
+To control both remainders, put $h=T^{-\eta/4}$ and let $E$ denote either error. The hinge with error is bounded above and below by shifting its threshold down and up by $a_T h$ and adding or subtracting $(|E|-a_T h)_+$. The cost divided by $a_T$ is at most
+\[
+  \big(\|E\|_p/a_T\big)^p h^{1-p}
+ \le C_p (T^{-\eta/2}\sqrt{1+\ell})^p T^{(p-1)\eta/4}.
+\]
+Choose $p$ large enough for this to be $o(g(x))$ uniformly, using $g(x)\gtrsim T^{-C^2/2}/(1+\ell)$. Since $|\frac{d}{dx}\log g(x)|=O(1+x)$ for $x\ge0$, the shift and the change from $m$ to $T$, and hence from the window $C$ to a slightly enlarged constant, alter $g$ by a relative $o(1)$. For a shifted threshold just below zero use the Lipschitz property of the hinge at zero.
+\end{proof}
+
+For example at $\delta=d_0/T$, $d_0>0$ fixed and $K=1$, the multiplier excess required by \eqref{eq:mod} satisfies
+\[
+ \frac{T c^2}{V}=\ell-2\log\ell+\log\frac{V}{2\pi d_0^2}+o(1).
+\]
+Indeed $g(x)\sim\phi(x)/x^2$, and shifting the proposed squared threshold by any fixed positive or negative amount brackets the target by \eqref{eq:mod}. This identifies the constant term of the worst-case requirement asymptotically; it is not a finite calibration.
+
+\section{One-pass certificates for choosing the noise}\label{sec:finite}
+This section answers a design question directly: for one pass, $\eps=1$ and $\delta=10^{-6}$, how much noise is enough? We use Corollary~\ref{cor:finite} with an explicit concentration bound, evaluate everything with directed rounding, and compare the answers with the asymptotic formula \eqref{eq:inverse}.
+
+For one pass all dimensions and batch sizes admit a common upper certificate. Set $m=T-1$, use $v=s$ in both roles in \eqref{eq:finite}, and let $0<t<1$ and $0<\eta<u=\lambda(1-t)-1$. For $L=L_s$, define $p_H=\PP(L>H)$, $d_H=H_s(H)$ and $v_H=\Var(\min(L,H))$. Take a clipping level $H>0$ and a separate level $G>0$ with $d_G<t$. For $z,M,v>0$ write
+\[
+ \mathcal B(v,z,M)=
+ \frac{\exp\{-mv[(1+w)\log(1+w)-w]/M^2\}}
+ {\ee(m/M)\log(1+w)},\qquad w=Mz/v.
+\]
+An upper bound for either direction in both adjacency models is
+\begin{equation}
+ \frac{\mathcal B(v_H,\eta,H)+H_s(H+m(u-\eta))+(m-1)p_Hd_H+
+ \mathcal B(v_G,t-d_G,1-d_G)}{1-t}.\label{eq:finite2}
+\end{equation}
+To verify it, note that a centred variable bounded above by $M$ with variance $v$ has moment generating function at $a>0$ at most $\exp(v(\ee^{aM}-1-aM)/M^2)$, by the integral Taylor remainder. For the mean of $m$ independent copies above $z$, use $x_+\le \ee^{max}/(\ee ma)$ with $a=M^{-1}\log(1+w)$; this gives $\mathcal B$. Clip the upper sum at $H$, assign deviation $\eta$ to its centred clipped part, and use the one-excess and multiple-excess split of Lemma~\ref{lem:big}. For the lower sum, replacing $L$ by its minimum with $G$ can only raise the shortfall, and the centred negative variable is bounded above by $1-d_G$.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+&\multicolumn{3}{c}{Fails (lower bounds)}&\multicolumn{2}{c}{Suffices, both models}&Suffices, zero-out\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(l){7-7}
+$T$ & $\sigma$ & zero-out & replacement & $\sigma$ & upper & $\sigma$ (Appendix~\ref{app:refine})\\
+\midrule
+1,000 & 1.369 & 1.017011 & 1.473786 & 1.653 & 0.997006 & 1.438\\
+10,000 & 1.101 & 1.015797 & 1.123359 & 1.194 & 0.973466 & 1.117\\
+100,000 & 0.926 & 1.009905 & 1.042349 & 0.965 & 0.969876 & 0.931\\
+1,000,000 & 0.803 & 1.043003 & 1.054146 & 0.823 & 0.992882 & 0.806\\
+\bottomrule
+\end{tabular}
+\caption{One pass, unit clipping, $\eps=1$, $\delta=10^{-6}$. Divergences are in units of $10^{-6}$ and round outwards. Lower bounds apply the exact maximum test of Section~\ref{sec:rare} to the reference example at the smaller noise; a value above one shows that this noise fails. The common upper bound \eqref{eq:finite2} at the larger noise is below one for both directions and both adjacency models. The last column uses the sharper bound of Appendix~\ref{app:refine} for zero-out. With clipping radius $R$ the standard deviation is $R\sigma$ on a batch sum and $R\sigma/b$ on a batch average. All values are directed arithmetic for inequalities proved by hand in this paper; none is machine-checked. Sources: \texttt{checks/finite.txt}, \texttt{checks/refine.txt}.}\label{tab:onepass}
+\end{table}
+
+Table~\ref{tab:onepass} reports the resulting brackets. For example, with $100{,}000$ batches the smallest zero-out noise multiplier lies in $(0.926,0.931]$: the maximum test at $0.926$ gives a divergence of at least $1.009905\times10^{-6}$, while at $0.931$ the larger of the two directional bounds is at most $9.776089\times10^{-7}$. This settles a noise-selection question without locating the root of the true privacy profile. For replacement the calculations establish only $(0.926,0.965]$, because the ghost is closer to an ordinary record than the alternative version of a replaced record can be. The search for split parameters is separate from the proof of their validity: \texttt{checks/finite.py} verifies each stated parameter set with MPFR and decimal arithmetic, using a constant number of scalar function evaluations and an integer power computed in $O(\log T)$ multiplications.
+
+\paragraph{How good is the asymptotic formula?}
+The leading-order design formula \eqref{eq:inverse} gives $1.693$, $1.308$, $1.075$ and $0.919$ at the four batch counts. These exceed the certified sufficient zero-out values by $17.7\%$, $17.1\%$, $15.4\%$ and $14.0\%$. Solving $H_s(Tc)=\delta$ numerically gives $1.388$, $1.105$, $0.927$ and $0.804$, inside all four zero-out brackets (\texttt{checks/design.txt}). The leading term of Theorem~\ref{thm:main} is thus a good guide at one pass, while the closed-form inversion converges slowly. Neither replaces the certificate.
+
+\paragraph{A check against independent sampling.}
+Keep unit clipping, $\sigma=1$ and $\eps=1$. Instead of shuffling, in each of $T$ steps include every label independently with probability $p=1/T$, with independent draws across steps. This matches the expected batch size and the expected number of uses per record. Under zero-out, condition on common inclusions and translate their contribution. The likelihood ratio against the ghost step is $1+p(L_v-1)$ with $v\le1$. Revealing those common inclusions only increases the available information. For integer $k\ge2$ the forward and reverse conditional likelihood moments of order $k$ are bounded, respectively, by
+\[
+ A_k=\sum_{j=0}^k\binom kj p^j(1-p)^{k-j}\ee^{j(j-1)/2},\qquad
+ B_k=1+\frac{k(k-1)p^2(\ee-1)}{2(1-p)^{k+1}} .
+\]
+The first follows by expansion. For the second, integrate $(1+p(L_v-1))^{1-k}$ under the ghost and use the maximum second derivative on $[1-p,\infty)$. Iterate the conditional bounds over steps. Since $(x-\lambda)_+/x^k\le(k-1)^{k-1}/(k^k\lambda^{k-1})$, the larger moment bound raised to the power $T$, times this factor, bounds both directions.
+\begin{center}\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$T$ & $k$ & Independent sampling, upper & Shuffling, lower & Ratio at least\\
+\midrule
+1,000 & 13 & $2.095\times10^{-7}$ & $9.718\times10^{-4}$ & 4,641\\
+10,000 & 18 & $9.193\times10^{-10}$ & $1.5514\times10^{-5}$ & 16,877\\
+\bottomrule
+\end{tabular}
+\end{center}
+The shuffled lower bounds use the maximum test; both calculations use directed arithmetic in \texttt{checks/sampling.py}. At $T=10{,}000$, unit norm, one pass, batch size one, zero-out and target $\delta=10^{-6}$, the setting of Figure~1 of~\cite{fs}, the independent-sampling calculation would pass the target while the shuffled mechanism fails. This confirms a known qualitative separation~\cite{chua,chua2}. The ratio compares required worst-case $\delta$ values at one $\eps$; it is not a multiplier of any individual's probability of harm.
+
+\section{Benchmark comparisons at 1,000 batches}\label{sec:multi}
+This section compares certified bounds with the published accountant of Mausberg~\cite[Table~I]{maus} in its twelve settings, and with archived one-pass calculations of Feldman and Shenfeld~\cite{fs,fsdata}. For the twelve benchmarks each pass shuffles records into $1{,}000$ equal batches, with zero-out adjacency, unit clipping and $\delta=10^{-8}$; the archived comparison of Section~\ref{sec:fs} uses its own settings. Write $\eps_\star$ for the least $\eps$ that suffices for the full adaptive class. A lower test excludes every $\eps\le L$; an upper calculation certifies every $\eps\ge U$. Table~\ref{tab:bench} gives the certified values and Table~\ref{tab:diag} the uncertified diagnostics. Implementation details are in Appendix~\ref{app:impl}.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{5.2pt}
+\begin{tabular}{@{}rr rr rr r c r@{}}
+\toprule
+&&\multicolumn{2}{c}{Published~\cite{maus}}&\multicolumn{2}{c}{Lower, this work}&Upper&Certified&Poisson\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+$\sigma$ & $K$ & $L_{\rm M}$ & $U_{\rm M}$ & max test & new test & $U_{\rm ex}$ & interval & \cite{maus}\\
+\midrule
+1 & 1 & 5.106 & \textbf{5.64} & 5.1066 & 5.1066 & 6.146 & $(5.1066,\,5.64]$ & 0.306\\
+1 & 2 & 5.538 & \textbf{6.49} & 5.5390 & 5.5444 & 6.732 & $(5.5444,\,6.49]$ & 0.363\\
+1 & 3 & 5.885 & \textbf{7.11} & 5.8865 & 5.8963 & 7.187 & $(5.8963,\,7.11]$ & 0.414\\
+1 & 5 & 6.423 & 7.97 & 6.4246 & 6.4434 & \textbf{7.923} & $(6.4434,\,7.923]$ & 0.507\\
+1 & 10 & 7.354 & 9.46 & 7.3564 & 7.3986 & \textbf{9.307} & $(7.3986,\,9.307]$ & 0.697\\
+1 & 20 & 8.646 & 11.68 & 8.6513 & 8.7380 & \textbf{11.354} & $(8.7380,\,11.354]$ & 0.982\\
+\midrule
+2 & 1 & 0.257 & 0.47 & 0.2579 & 0.2622 & \textbf{0.387} & $(0.2622,\,0.387]$ & 0.081\\
+2 & 2 & 0.289 & 0.54 & 0.2905 & 0.3014 & \textbf{0.480} & $(0.3014,\,0.480]$ & 0.114\\
+2 & 3 & 0.310 & 0.60 & 0.3113 & 0.3289 & \textbf{0.556} & $(0.3289,\,0.556]$ & 0.140\\
+2 & 5 & 0.338 & 0.71 & 0.3402 & 0.3715 & \textbf{0.690} & $(0.3715,\,0.690]$ & 0.182\\
+2 & 10 & 0.383 & \textbf{0.93} & 0.3856 & 0.4609 & 0.967 & $(0.4609,\,0.93]$ & 0.260\\
+2 & 20 & 0.438 & \textbf{1.29} & 0.4430 & 0.6214 & 1.383 & $(0.6214,\,1.29]$ & 0.372\\
+\bottomrule
+\end{tabular}
+\caption{Certified bounds on $\eps_\star$ at $T=1{,}000$, $\delta=10^{-8}$, zero-out. $L_{\rm M}$, $U_{\rm M}$ and the Poisson column are transcribed from~\cite[Table~I]{maus}; we did not rerun that accountant. ``Max test'' is the per-pass maximum statistic evaluated with our arithmetic; ``new test'' uses the two largest observations ($\sigma=1$) or a sum over all observations ($\sigma=2$). Bold marks the smaller sufficient value. The Poisson column is the guarantee for independent sampling at the matched rate; it is not valid for shuffled batches. Our endpoints are verified arithmetic for inequalities proved by hand in this paper and are not machine-checked; the published pair is partly formalised in Lean~4. Sources: \texttt{benchmarks.csv}, \texttt{checks/binned\_max.txt}, \texttt{top\_two.txt}, \texttt{scores.txt}, \texttt{full\_grid.txt}.}\label{tab:bench}
+\end{table}
+
+\paragraph{Which upper bounds improve?}
+The exchange bound is smaller in seven settings: at $\sigma=1$ with five, ten and twenty passes, by $0.6\%$, $1.6\%$ and $2.8\%$; and at $\sigma=2$ with one, two, three and five passes, by $17.7\%$, $11.1\%$, $7.3\%$ and $2.8\%$. It is larger in five: at $\sigma=1$ with one, two and three passes, by $9.0\%$, $3.7\%$ and $1.1\%$; and at $\sigma=2$ with ten and twenty passes, by $4.0\%$ and $7.2\%$. The published upper values are displayed to two decimals, and at five passes and $\sigma=2$ the published certificate at $0.71$ has slack (its forward divergence is certified to be at most $8.53\times10^{-9}$~\cite[eq.~(12)]{maus}), so that accountant might certify slightly smaller values than those displayed. The comparison is between published and certified numbers, not between best possible implementations. Only the gains at $\sigma=2$ with one to three passes are much larger than the effect of numerical tuning: the others are within a few multiples of the roughly $0.7$--$1.0\%$ by which a finer search alone lowered our own endpoints at $\sigma=2$ (from $0.39$, $0.485$, $0.56$, $0.695$ in \texttt{checks/epochs.txt}). The published endpoints also come from a pair that composes pass by pass, whereas the exchange bound covers one transcript with a fixed number of passes. For example, $\eps=0.70$ suffices at $\sigma=2$ for five passes since our upper endpoint is $0.690$, and at twenty passes and the same noise $\eps=0.60$ fails as a uniform guarantee because the new test requires more than $0.6214$. A particular final model may reveal less than the transcript.
+
+Is the loss at $\sigma=2$ with ten and twenty passes a weakness of our numerical method or of the inequality itself? An independent floating-point evaluation of Corollary~\ref{cor:finite}, written from its statement and sharing no code with the certified scripts (Section~\ref{sec:tests}), gives $0.3848$, $0.6857$, $0.9594$ and $1.3704$ for one, five, ten and twenty passes, within $1\%$ of the certified $0.387$, $0.690$, $0.967$ and $1.383$. At ten passes and $\eps=0.93$ the same evaluation of the inequality gives about $2.1\times10^{-8}$, above the target. These calculations suggest that the losses come mostly from Corollary~\ref{cor:finite} itself rather than from its certified discretisation, although they are not a certified lower bound on the corollary over all splits. This is consistent with Remark~\ref{rem:loose}: the corollary discards the covariance between the two likelihoods. At $\sigma=2$ its standing against the published values worsens as $K$ grows, from a $17.7\%$ gain at one pass to a $7.2\%$ loss at twenty; at $\sigma=1$ it improves, from a $9.0\%$ loss to a $2.8\%$ gain, and we have no explanation of the difference. The null-clone dominating pair of~\cite{maus} composes across passes and loses less there.
+
+\paragraph{Which lower bounds improve?}
+To compare like with like we evaluated the per-pass maximum statistic used in~\cite{maus}, binned at $0.01$, with the same arithmetic as our new tests (\texttt{checks/binned\_max.py}). It gives values slightly above the published ones, by $0.0006$ to $0.0053$, presumably because of finer scoring. We measure the new tests against these values so that differences in arithmetic are not counted as gains. The new tests improve on them in eleven settings. At $\sigma=1$ the gains are small: none at one pass and $0.10\%$, $0.17\%$, $0.29\%$, $0.57\%$ and $1.00\%$ at two to twenty passes. At $\sigma=2$ they grow with $K$: $1.7\%$, $3.8\%$, $5.7\%$, $9.2\%$, $19.5\%$ and $40.3\%$. All tests use a fixed query, so a gain in a lower bound is not evidence of a gain from adaptation.
+
+\paragraph{What the certified intervals say.}
+The relative width $(U-L)/U$ of the certified interval is at most $9.5\%$ at $\sigma=1$ with one pass and rises to at most $51.9\%$ at $\sigma=2$ with twenty passes (Table~\ref{tab:diag}, rounded up). It bounds the fraction by which a calibration that used the reference example alone could understate the least sufficient $\eps$ in that setting. The published values for deterministic batches~\cite[Table~I]{maus}, a valid cap because they correspond to revealing the permutation, range from $5.776$ to $34.451$ at $\sigma=1$ and from $2.708$ to $14.550$ at $\sigma=2$. They never bind the combined interval, although at $\sigma=1$ with one pass the cap is below the exchange bound ($5.776$ against $6.146$). The Poisson guarantees are $8.9$ to $16.7$ times smaller than the certified lower endpoints at $\sigma=1$ and $1.7$ to $3.2$ times smaller at $\sigma=2$; using a Poisson accountant for shuffled batches would understate the loss accordingly.
+
+\paragraph{Assurance of the two sets of numbers.}
+Both sets of endpoints rest on written proofs evaluated with verified arithmetic. The published pair of~\cite{maus} and its supporting certificate lemmas are formalised in Lean~4, with the reduction and some other steps in written proofs. None of our proofs is formalised; our arithmetic is directed and replayable (Section~\ref{sec:tests}).
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{4.8pt}
+\begin{tabular}{@{}rr cc rl rl rr@{}}
+\toprule
+&&\multicolumn{2}{c}{Hypotheses}&\multicolumn{2}{c}{Rare-event inversion}&\multicolumn{2}{c}{Moderate inversion}&&\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+$\sigma$ & $K$ & $\log K/\ell$ & $r(q)$ & $\eps$ & position & $\eps$ & position & lead$/\delta$ & $(U-L)/U$\\
+\midrule
+1 & 1 & 0.000 & 0.421 & 5.844 & above & 0.710 & below & 1.78 & 0.095\\
+1 & 2 & 0.100 & 0.421 & 6.086 & inside & 0.909 & below & 0.30 & 0.146\\
+1 & 3 & 0.159 & 0.421 & 6.225 & inside & 1.040 & below & 0.068 & 0.171\\
+1 & 5 & 0.233 & 0.421 & 6.397 & below & 1.219 & below & 0.0081 & 0.187\\
+1 & 10 & 0.333 & 0.421 & 6.628 & below & 1.484 & below & $1.3\times10^{-4}$ & 0.206\\
+1 & 20 & 0.434 & 0.421 & 6.855 & below & 1.771 & below & $8.2\times10^{-8}$ & 0.231\\
+\midrule
+2 & 1 & 0.000 & 0.855 & 0.280 & inside & 0.116 & below & 0.11 & 0.323\\
+2 & 2 & 0.100 & 0.855 & 0.311 & inside & 0.162 & below & 0.044 & 0.373\\
+2 & 3 & 0.159 & 0.855 & 0.330 & inside & 0.197 & below & 0.020 & 0.409\\
+2 & 5 & 0.233 & 0.855 & 0.356 & below & 0.250 & below & 0.0050 & 0.462\\
+2 & 10 & 0.333 & 0.855 & 0.392 & below & 0.342 & below & $5.0\times10^{-4}$ & 0.505\\
+2 & 20 & 0.434 & 0.855 & 0.431 & below & 0.460 & below & $1.9\times10^{-5}$ & 0.519\\
+\bottomrule
+\end{tabular}
+\caption{Uncertified diagnostics for the settings of Table~\ref{tab:bench}, in ordinary double precision. Here $\ell=\log T$ and $q=s^2/\ell$, which is $0.579$ at $\sigma=1$ and $0.145$ at $\sigma=2$. The rare-event inversion solves $KH_s(T(\ee^\eps-1))=\delta$; the moderate inversion solves $\sqrt{KV_0/T}\,g((\ee^\eps-1)\sqrt{T/(KV_0)})=\delta$. ``Position'' is relative to the certified interval. ``Lead$/\delta$'' is $KH_s(Tc)/\delta$ at the certified upper endpoint. The last column, $(U-L)/U$ rounded up, bounds the possible understatement by the reference example. Source: \texttt{checks/inversions.txt}.}\label{tab:diag}
+\end{table}
+
+\paragraph{Accuracy of the asymptotic formulas at 1,000 batches.}
+Table~\ref{tab:diag} shows that neither asymptotic formula can stand in for a certificate here. The rare-event inversion lies inside five intervals, above one and below six. It gives $5.844$ for one pass at $\sigma=1$, above the certified sufficient $5.64$, and $0.431$ for twenty passes at $\sigma=2$, below the necessary $0.6214$. The moderate inversion lies below all twelve intervals. Three features explain the misses. First, at the certified upper endpoints the leading term $KH_s(Tc)$ is far from $\delta$ once $K\ge5$, so the regime of Theorem~\ref{thm:main} has not been reached. Second, at $\sigma=1$ with twenty passes the setting lies just outside the exponent condition of that theorem (Figure~\ref{fig:regimes}). Third, the ghost's likelihood at the decisive observation, which the leading term discards, is not small: with $L_s(z^*)=Tc$, the ratio $\lambda L_{s/2}(z^*)/(Tc)=\lambda\sqrt{\ee^{s^2/4}/(Tc)}$ is $0.88$ at $\sigma=1$, one pass and $\eps=5.64$, against $0.07$--$0.08$ at $\sigma=2$. The moderate-deviation statement concerns small $\eps$ and has no controlled remainder at finite $T$; at the moderate-inversion roots $x/\sqrt\ell$ ranges from $1.76$ to $2.01$ and $\eps$ from $0.12$ to $1.77$.
+
+\subsection{A one-pass comparison with archived calculations}\label{sec:fs}
+Feldman and Shenfeld report one-pass upper calculations over a grid of noise multipliers at $10{,}000$ singleton batches in their Figure~1, and a sweep at $T=1{,}000$ in their Figure~2 (Section~6.1)~\cite{fs}. We compare our bounds at all eleven noise levels of the first and at the $\sigma=1$ and $\sigma=2$ settings of the second, with unit radius, zero-out and $\delta=10^{-6}$. We read their archived outputs~\cite{fsdata} without rerunning their implementation; those outputs are floating-point calculations, as explained in their Appendix~E.1, and include both an upper and a lower curve. The rows we compare carry no adjacency field, but every archived upper value used here coincides with an entry the file labels zero-out for the same batch count and noise. We have not established whether those bounds are stated for adaptively chosen queries.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}rr rr rrr r@{}}
+\toprule
+&&\multicolumn{2}{c}{Archived~\cite{fsdata}}&\multicolumn{4}{c}{This work, directed}\\
+\cmidrule(lr){3-4}\cmidrule(l){5-8}
+$T$ & $\sigma$ & upper & lower & scalar & grid & Gaussian cap & smallest\\
+\midrule
+1,000 & 1 & 4.49538 & 3.72524 & 4.4260 & 4.374 & 4.8866 & 4.374\\
+1,000 & 2 & 0.28989 & 0.12717 & --- & 0.243 & 2.2541 & 0.243\\
+\midrule
+10,000 & 0.3 & 20.78122 & 20.78121 & 47.0120 & --- & 20.7813 & 20.7813\\
+10,000 & 0.4 & 14.45078 & 14.45052 & 27.4785 & --- & 14.4508 & 14.4508\\
+10,000 & 0.5 & 10.99715 & 10.99478 & 17.6893 & --- & 10.9972 & 10.9972\\
+10,000 & 0.6 & 8.82465 & 8.77206 & 11.8878 & --- & 8.8406 & 8.8406\\
+10,000 & 0.7 & 7.23656 & 6.87954 & 8.0772 & --- & 7.3727 & 7.3727\\
+10,000 & 0.8 & 5.67992 & 4.94004 & 5.3989 & --- & 6.3121 & 5.3989\\
+10,000 & 0.9 & 3.60974 & 3.21851 & 3.4439 & --- & 5.5115 & 3.4439\\
+10,000 & 1 & 2.06878 & 1.89558 & 2.0348 & --- & 4.8866 & 2.0348\\
+10,000 & 1.1 & 1.15394 & 1.01159 & 1.1114 & --- & 4.3858 & 1.1114\\
+10,000 & 1.2 & 0.65588 & 0.51187 & 0.5946 & --- & 3.9757 & 0.5946\\
+10,000 & 1.3 & 0.41227 & 0.26236 & 0.3397 & --- & 3.6341 & 0.3397\\
+\bottomrule
+\end{tabular}
+\caption{One-pass upper calculations for $\eps$ at $\delta=10^{-6}$, zero-out. The archived columns are uncertified floating-point values, shown to five decimal places. ``Scalar'' is the bound of Appendix~\ref{app:refine}; ``grid'' is the two-convolution evaluation of Corollary~\ref{cor:finite} (Appendix~\ref{app:impl}), implemented only for $T=1{,}000$ and $\sigma\in\{1,2\}$; the cap is the guarantee from revealing the permutation. Every certified value lies above the archived lower value. Sources: \texttt{one-pass-comparison.csv}, \texttt{checks/calibrate.txt}, \texttt{checks/full\_grid.txt}.}\label{tab:fs}
+\end{table}
+
+Revealing the permutation identifies the target slot. Conditional on its prefix, the change there has norm at most one, and all later slots have a common conditional kernel. Consequently the one-radius Gaussian profile $H_{1/\sigma}(\ee^\eps)$~\cite{bw} bounds both directions. We report the smallest $\eps$ on a mesh of $10^{-4}$ that meets the target for this bound. For the exchange calculation each direction is checked separately (\texttt{checks/calibrate.py}), and \texttt{checks/precision.py} repeats all 24 directional expressions at 100 decimal places.
+
+At $10{,}000$ batches the exchange bound is looser than the archived upper values at $\sigma=0.3$ to $0.7$; there the cap is within $0.2\%$ of the archived values up to $\sigma=0.6$ and $1.9\%$ above at $0.7$. At the six larger noise levels it is smaller by $1.6\%$ to $17.6\%$; at $\sigma=1.3$, for example, $0.3397$ suffices, compared with $0.41227$ in the archive. At $1{,}000$ batches the scalar bound gives $4.4260$ at $\sigma=1$, and the grid calculation of Appendix~\ref{app:impl} gives $4.374$, against $4.49538$ archived. At $\sigma=2$ the grid calculation certifies $0.243$, $16\%$ below the archived $0.28989$. The archived file also contains thirteen further noise levels at $T=1{,}000$ ($\sigma=1.5$ and $3$ to $128$) and other single-pass curves. We did not evaluate those, because our grid implementation covers only the likelihood scales of $\sigma=1$ and $2$; Table~\ref{tab:fs} is therefore a comparison at the complete $T=10{,}000$ sweep and two $T=1{,}000$ settings, not a survey. Neither implementation was optimised against the other.
+
+\section{How the results were checked}\label{sec:tests}
+This section lists every check behind Table~\ref{tab:claims}, and what each does not establish.
+
+\paragraph{Replay of the certified calculations.}
+Sixteen scripts in \texttt{checks/} recompute every certified number produced in this work and compare their output byte for byte with stored logs; \texttt{verify.py} runs them one at a time. On the machine used for this release (Apple silicon, macOS, CPython 3.12, GNU MPFR through \texttt{ctypes}, mpmath 1.3.0 for two scripts) the full replay took 144 seconds, with peak memory of about 1.6\,GB.
+The lower and upper bounds use MPFR with outward rounding, exact integer convolution, and decimal arithmetic for bookkeeping. Floating point is used only to choose parameters, thresholds and scores, never to certify.
+
+\paragraph{Algebraic identities.}
+\texttt{checks/exchange.py} verifies the exchange identity of Lemma~\ref{lem:swap} and the projected-score identities \eqref{eq:split} and \eqref{eq:earlier} by exact rational enumeration over two binary conditional tables per size, $T=2,\dots,5$, with a negative control that applies the fresh formula to a reused permutation. These tests can detect algebraic errors; they do not check limiting arguments.
+
+\paragraph{Independent code.}
+Two scripts in \texttt{crosschecks/} were written from the statements in this paper, without importing the certified code. The first evaluates the two-batch problem ($T=2$, $b=1$, zero-out, forward) by numerical quadrature, with closed-form inner integrals: the reference pair; an adaptive policy in which the target's second response switches to the ordinary record's response wherever that raises the divergence; the family of adaptive rules of~\cite[Theorem~23]{adapt}, optimised over its angle parameter, whose estimates agree with the switching policy to within $1.5\times10^{-7}$ at $\sigma=1$ and $2$ and $3.3\times10^{-6}$ at $\sigma=0.5$; and the right side of Corollary~\ref{cor:finite}. At $\sigma=1$ and $\eps=0.5$ the switching policy exceeds the pair by $0.89\%$ ($0.22323$ against $0.22127$), and at $\sigma=2$ by $5.4\%$--$5.9\%$, confirming the published counterexamples by an independent route; Corollary~\ref{cor:finite} is valid there but far from tight ($0.98$ against $0.22$). The second evaluates Corollary~\ref{cor:finite} at $T=1{,}000$, $\sigma=2$ by floating-point convolution on a fine grid, giving the four values quoted in Section~\ref{sec:multi}. Neither script certifies anything.
+
+\paragraph{Numerical robustness.}
+\texttt{checks/gridtest.py} compares the multiscale convolution with direct integer convolution on 80 inputs and 57,826 hinge inequalities, including forced truncations. \texttt{checks/stability.py} repeats the three improved upper bounds at $\sigma=1$ with twice the entry resolution for the $v=2$ operand, holding the log grid, cuts and splits fixed; the forward bounds fall slightly, from $9.987$--$9.990\times10^{-9}$ to $9.982$--$9.985\times10^{-9}$. \texttt{checks/precision.py} re-evaluates the one-pass comparison at 100 decimal places.
+
+\paragraph{Review of the proofs.}
+All proofs are written by hand and none is machine-checked. Separate AI model instances, including one from a different model family, were instructed to find errors in each main argument; the defects they reported were repaired, and the repaired arguments were audited again. This is an internal check, not peer review. Theorems~\ref{thm:phase} and~\ref{thm:fixed} were audited in the same way; unlike the other results, their limit statements have no numerical test.
+
+\section{Scope, limitations and open problems}\label{sec:limits}
+\paragraph{What is covered.}
+All results concern the entire sequence of noisy releases, with a uniform secret shuffle in each pass, fresh independent Gaussian noise, responses in the unit ball and a policy that sees only the released transcript and independent coins. Releasing only a final model can cost less. The guarantees are per record; as usual, a meaningful $\delta$ is small compared with $1/N$ for a data set of $N=bT$ records. Partial shuffles, data loaders that drop or pad a final batch, a disclosed assignment, data-dependent clipping outside the release mechanism, add-or-remove adjacency that changes batch sizes, and numerical leakage require separate treatment. No particular training system or data set was audited.
+
+\paragraph{What the asymptotic results do not say.}
+Theorem~\ref{thm:main} needs a strict gap in the pass exponent and fixed $\eps>0$; it gives no relative estimate on sequences approaching the transition and no rate for its $o(1)$. Section~\ref{sec:brackets} supplies certified brackets at chosen sizes instead. The certified lower endpoints in Sections~\ref{sec:brackets}, \ref{sec:finite} and~\ref{sec:multi} come from the reference example with fixed queries, so they do not show how much adaptation itself adds at finite $T$. Theorem~\ref{thm:phase} relies on the vanishing fluctuation of the ghost likelihood, and the moderate-deviation part of Theorem~\ref{thm:fixed} applies only to small $\eps$.
+
+\paragraph{Open problems.}
+\begin{enumerate}
+\item The exact finite worst case for $T\ge3$. At $T=2$ it is known in dimension at least two~\cite[Theorem~23]{adapt}.
+\item Hypothesis~1 of~\cite{adapt}: do identical ordinary records suffice for the worst case at every finite $T$? It is proved at $T=2$~\cite[Theorem~10(iii)]{adapt}, in one scalar case at $T=3$~\cite[Theorem~16]{adapt} and at $T=3$ with high noise~\cite[Theorems~1 and~3]{three}. Theorem~\ref{thm:main} is an asymptotic counterpart at fixed positive $\eps$.
+\item An explicit rate for the $o(1)$ in Theorem~\ref{thm:main}, and a pair that dominates in both directions so that its privacy-loss distribution composes with other mechanisms.
+\item A finite accountant that keeps the covariance discarded by Corollary~\ref{cor:finite}, which might reduce the losses at $\sigma=2$ with many passes and the wide brackets at small $T$.
+\end{enumerate}
+
+\paragraph{Implications for practice.}
+Shuffled batches should not be accounted for with a Poisson accountant: at the benchmark settings the Poisson guarantees fall below the certified lower endpoints by factors up to $17$. The reference pair gives the correct first-order $\delta$ at fixed $\eps$ for large batch counts, but at $1{,}000$ batches the possible understatement of the least sufficient $\eps$ reaches $52\%$, so a finite certificate remains necessary.
+
+\appendix
+\section{Implementation of the benchmark endpoints}\label{app:impl}
+\subsection{Upper endpoints by two convolutions}
+Set $1-t=\ee^{-b_0}$ and $a_0=\eps-b_0$ with $0<b_0<\eps$. Corollary~\ref{cor:finite} gives the bound
+\[
+ \ee^{b_0}\E(U-\ee^{a_0})_++\E(1-\ee^{b_0}V')_+ ,
+\]
+where $U,V'$ are products of $K$ independent means of $m=999$ entries. The forward calculation uses $v=2/\sigma,1/\sigma$ respectively; the reverse calculation exchanges these values and can use a different $b_0$. The table reports feasible endpoints; the search over splits need not find the optimum.
+
+\paragraph{Uniform grid for $v=1/2,1$.} Randomly round each $L_v$ to the two adjacent points of the grid $ih$, $h=1/8$, with probabilities that preserve its conditional mean, independently across entries. Each hinge is convex separately in each entry, so the two expectations can only increase. At $i\ge1$ the probability at $ih$ is the second difference
+\[
+ \big[H_v((i-1)h)-2H_v(ih)+H_v((i+1)h)\big]/h,
+ \qquad H_v(0)=1,
+\]
+because the integrand is the triangular interpolation weight; at zero it is $1-(1-H_v(h))/h$. Convolving these masses $m$ times on integer indices gives the law of the rounded mean at $ih/m$.
+
+\paragraph{A wider grid for $v=2$.}
+Discarding the right tail of the preceding grid loses too much first moment at $\sigma=1$. Following the multiscale convolution idea of Feldman and Shenfeld~\cite{ms}, we enlarge the spacing by a factor of four at each level, using integer convolution and an extra mean-preserving spread of the smaller operand, so that each partial product lives on one lattice. With $A=4096$ the spacing at level $j\ge0$ is $h_j=4^j/2$; indices $0,\ldots,A-1$ are kept at level zero and $A/4,\ldots,A-1$ at higher levels. Initialise at consecutive grid points $x_i$ by conditional mean-preserving rounding; the mass at $x_i$ is $d_{i-1}-d_i$, where $d_i=[H_v(x_i)-H_v(x_{i+1})]/(x_{i+1}-x_i)$ and $d_{-1}=1$. To add independent partial sums, group pairs by the larger incoming level $j$; round the smaller-level operand to the next coarser lattice until it reaches spacing $h_j$, each step preserving the conditional mean; convolve at spacing $h_j$; and spread sums with index at least $A$ onto the next level. Iterate by binary powering. Jensen's inequality applies at each node because the exact sum is affine in the two operands, so the ideal rounding bounds both expectations from above.
+
+\paragraph{Pass composition and truncation.}
+For the first expectation use the size-biased law with mass $x\PP(M=x)$ at $x$; under it the payoff becomes $(1-\exp(a_0-\sum\log M))_+$. For the second use the original law and $(1-\exp(b_0-\sum(-\log M)))_+$. Both payoffs increase in the sum of their scores. Round log scores up to multiples of $1/2000$, move scores below $-2$ to $-2$, and drop scores above $2$, except the positive size-biased score at $v=2$, whose upper cut is $14$. Compute the $K$-fold sums by convolution, and \emph{charge every missing unit of probability at one}, including all upper cuts and integer rounding losses, measured after the relevant weighting. All ideal operations on probability coefficients are positive linear or bilinear maps, so dropping upper levels and rounding masses down leaves submeasures of the ideal rounded laws. Probabilities are rounded down to multiples of $2^{-88}$ and packed in 192-bit blocks, whose convolution has total integer mass at most $2^{176}$ before rescaling, excluding carries. At five passes and $\sigma=2$, for example, the two directional bounds at $0.690$ are at most $9.851167\times10^{-9}$ and $7.564897\times10^{-9}$ (\texttt{checks/full\_grid.txt}).
+
+\subsection{Lower endpoints by observable tests}
+Each test is applied to the reference example. If its probability under the real input minus $\ee^\eps$ times its ghost probability exceeds $10^{-8}$, that $\eps$ fails; continuity of the fixed test's difference then gives a strict lower bound. Numerical selection of a test cannot compromise validity, because the probabilities of the selected test are enclosed under both inputs.
+
+\paragraph{The maximum statistic.} \texttt{checks/binned\_max.py} bins the per-pass maximum standardised observation at $j/100$, $j=0,\ldots,1200$, scores each bin by its rounded log likelihood ratio, composes passes by exact convolution, and reports the largest $\eps$ on a $10^{-4}$ mesh at which some score cutoff certifies a difference above $10^{-8}$.
+
+\paragraph{The two largest observations at $\sigma=1$.}
+Retain both leading order statistics per pass. Bin edges are spaced by $0.02$ from $2.10$ through $9.00$, with both tails. Let $F_i=\Phi(x_i)$ and $G_i=\Phi(x_i-v)$ at upper bin endpoints, with $v=2$ or $1$, and write $\Delta_i$ for a successive difference. For a largest bin $i$ and second largest $j<i$, the cell probability is
+\[
+ (\Delta_iG)\Delta_j(F^{T-1})+
+ (T-1)(\Delta_iF)\Delta_j(GF^{T-2}),
+\]
+since the unique observation in the highest bin is either special or ordinary; the diagonal cell is $\Delta_i(GF^{T-1})$ minus the off-diagonal sum. \texttt{checks/top\_two.py} assigns an integer score approximating 200 times the cell log likelihood ratio, rounds cell masses down for $P$ and up for $Q$ in units of $2^{-90}$, and bounds the probabilities that the score sum reaches $\lceil 200\eps\rceil$.
+
+\paragraph{A sum over all observations at $\sigma=2$.}
+We adapt the completed-square test of Feldman and Shenfeld~\cite[Section~5 and Appendix~D]{fs}, which introduces nonnegative score sums, one-sided rounding and composition over passes. For a standardised observation $z$ put $D=L_1(z)-L_{1/2}(z)$ and $w=\ee^{1/4}/4$. Then $D+w=(L_{1/2}(z)-2w)^2/(4w)$, which is their score $X_\kappa(y)$ with $y=2z-1$, $\kappa=1$. The statistic for a row is the sum of $\lfloor(D+w)/0.08\rfloor$ over all $T$ slots, with overflow at $16{,}000$; its probabilities follow from the two roots of the square under shifts $0,1,1/2$. Each row requires a convolution of $T-1$ ordinary laws and one shifted law. \texttt{checks/scores.py} uses the 88-bit probability scale of the upper calculation, checks that each input bin loses at most two units and each convolution at most one further unit per retained bin, and hence bounds the overflow probability. A common integer score approximates 4,000 times the row log likelihood ratio. The final bound subtracts the multiplier times \emph{all} missing $Q$ mass and discards missing $P$ mass. The printed interval encloses this conservative lower-bound expression, so its width reflects arithmetic error only; the gap to the best possible test is much larger.
+
+\section{A sharper one-pass bound}\label{app:refine}
+This bound gives the last column of Table~\ref{tab:onepass}, the upper bounds of Table~\ref{tab:brackets} and the exchange column of Table~\ref{tab:fs}. At general $\lambda=\ee^\eps$ write $u=\lambda(1-t)-1$, and let $v,w'$ be the upper and lower scales in the chosen direction. Keep the lower-side term $\mathcal B(v_G,t-d_G,1-d_G)$ of \eqref{eq:finite2} at scale $w'$ and the outer division by $1-t$. For the upper side let $L=L_v$, $Y=\min(L,H)$ with $H>1$, $x=mu+1$, and $0<z<x-H$. Put
+\[
+ \mathcal C(n,y)=\frac{\exp(n\log \E \ee^{a(Y-1)}-ay)}{\ee a},\qquad a>0,
+\]
+which bounds the expected excess of a sum of $n$ independent copies of $Y-1$ over $y$. Replace the first three numerator terms of \eqref{eq:finite2} by
+\begin{equation}
+ \frac{\mathcal C(m,x-1)}m+H_v(x)
+ +\frac{f_v(x-z)}2[(m-1)v_H+(m-1)^2d_H^2]
+ +p_H\, \mathcal C(m-1,z)+(m-1)p_Hd_H ,\label{eq:refined}
+\end{equation}
+where $f_v$ is the lognormal density of $L_v$ and $p_H,d_H,v_H$ use scale $v$. To prove this, bound the event with no entry above $H$ by the capped exponential estimate. On the complementary event sum an upper bound over each marked entry above $H$, clipping the other entries at cost at most $(m-1)p_Hd_H$ by independence. With $W$ the sum of the other $m-1$ clipped entries minus $m-1$, the remaining term is the expectation of $F(W)=\E_L[\ind_{\{L>H\}}(L-x+W)_+]$. Here $F(0)=H_v(x)$, $F'(0)\ge0$ and $\E W\le0$. On $W\le z$ the curvature is at most $f_v(x-z)$, by monotonicity of the density above one; beyond $z$ the slope is at most $p_H$. So the quadratic majorant plus $p_H(W-z)_+$ dominates $F$ everywhere, which gives \eqref{eq:refined}.
+
+To evaluate the exponential estimate, write $r_H=\log(H)/v$. Gaussian tilting gives the clipped moments
+\[
+ \E Y^k=\exp\{k(k-1)v^2/2\}\Phi(r_H-(k-1/2)v)+H^k p_H ,
+\]
+since the first term integrates $L^k$ below $H$ after shifting the normal variable by $kv$, and the second assigns every exceedance to $H$. For $k\ge54$ the ratio of successive terms in $\E \ee^{aY}$ is at most $aH/(k+1)$, so the code sums through term 53 and adds term 54 divided by $1-aH/55$, after verifying $aH<55$. It then subtracts $a$ on the log scale to centre at one, and uses $1/\sqrt{2\pi}<0.399$ in the density bound. Each direction has its own split parameters, chosen by a numerical search and then checked directly.
+
+\section*{Provenance, licence and use of AI}
+This preprint was prepared with substantial AI assistance: an AI research assistant drafted the arguments, text and code, and separate AI instances, including one from a different model family, audited the proofs and calculations adversarially. The checks were internal; the work has not been peer reviewed, and no part of it is formalised in a proof assistant. Section~\ref{sec:tests} lists what was checked and how. The text is released under CC0-1.0 and the original code under the MIT licence. The archived file \texttt{checks/fsdata.json} is third-party data distributed under the MIT licence reproduced in \texttt{checks/fslicense.txt}; the reference values in \texttt{mausberg-table-I.csv} are transcribed from~\cite[Table~I]{maus}. No training data, personal data or private records were used.
+
+\clearpage
+\begin{thebibliography}{99}\fontsize{9.5}{11.4}\selectfont\setlength{\itemsep}{2.5pt}
+\bibitem{abadi} Abadi, M., Chu, A., Goodfellow, I., McMahan, H. B., Mironov, I., Talwar, K., \& Zhang, L. (2016). Deep learning with differential privacy. In \emph{Proceedings of the ACM SIGSAC Conference on Computer and Communications Security} (pp.~308--318).
+\bibitem{annamalai} Annamalai, M. S. M. S., Balle, B., Hayes, J., \& De Cristofaro, E. (2026). To shuffle or not to shuffle: Auditing DP-SGD with shuffling. In \emph{Network and Distributed System Security Symposium}. \url{https://arxiv.org/abs/2411.10614}
+\bibitem{bbg} Balle, B., Barthe, G., \& Gaboardi, M. (2018). Privacy amplification by subsampling: Tight analyses via couplings and divergences. In \emph{Advances in Neural Information Processing Systems 31}.
+\bibitem{blanket} Balle, B., Bell, J., Gasc\'on, A., \& Nissim, K. (2019). The privacy blanket of the shuffle model. In \emph{Advances in Cryptology -- CRYPTO 2019}, LNCS 11693 (pp.~638--667).
+\bibitem{bw} Balle, B., \& Wang, Y.-X. (2018). Improving the Gaussian mechanism for differential privacy: Analytical calibration and optimal denoising. In \emph{Proceedings of the 35th International Conference on Machine Learning}, PMLR 80.
+\bibitem{babm} Ben Arous, G., Bogachev, L. V., \& Molchanov, S. A. (2005). Limit theorems for sums of random exponentials. \emph{Probability Theory and Related Fields, 132}, 579--612. \url{https://doi.org/10.1007/s00440-004-0406-3}
+\bibitem{rem} Bovier, A., Kurkova, I., \& L\"owe, M. (2002). Fluctuations of the free energy in the REM and the $p$-spin SK models. \emph{Annals of Probability, 30}, 605--651.
+\bibitem{bu} Bu, Z., Dong, J., Long, Q., \& Su, W. J. (2020). Deep learning with Gaussian differential privacy. \emph{Harvard Data Science Review, 2}(3).
+\bibitem{cjj} Cai, T. T., Jeng, X. J., \& Jin, J. (2011). Optimal detection of heterogeneous and heteroscedastic mixtures. \emph{Journal of the Royal Statistical Society: Series B, 73}(5), 629--662. \url{https://doi.org/10.1111/j.1467-9868.2011.00778.x}
+\bibitem{detect} Cai, T. T., \& Wu, Y. (2014). Optimal detection of sparse mixtures against a given null distribution. \emph{IEEE Transactions on Information Theory, 60}(4), 2217--2232.
+\bibitem{chua} Chua, L., Ghazi, B., Kamath, P., Kumar, R., Manurangsi, P., Sinha, A., \& Zhang, C. (2024). How private are DP-SGD implementations? In \emph{Proceedings of the 41st International Conference on Machine Learning}, PMLR 235 (pp.~8904--8918).
+\bibitem{chua2} Chua, L., Ghazi, B., Kamath, P., Kumar, R., Manurangsi, P., Sinha, A., \& Zhang, C. (2024). Scalable DP-SGD: Shuffling vs.\ Poisson subsampling. In \emph{Advances in Neural Information Processing Systems 37} (pp.~70026--70047). \url{https://arxiv.org/abs/2411.04205}
+\bibitem{chua3} Chua, L., Ghazi, B., Harrison, C., Kamath, P., Kumar, R., Leeman, E. J., Manurangsi, P., Sinha, A., \& Zhang, C. (2025). Balls-and-bins sampling for DP-SGD. In \emph{Proceedings of the 28th International Conference on Artificial Intelligence and Statistics}, PMLR 258 (pp.~946--954).
+\bibitem{dds} Denisov, D., Dieker, A. B., \& Shneer, V. (2008). Large deviations for random walks under subexponentiality: The big-jump domain. \emph{Annals of Probability, 36}(5), 1946--1991. \url{https://doi.org/10.1214/07-AOP382}
+\bibitem{dj} Ditzhaus, M., \& Janssen, A. (2018). Detectability of nonparametric signals: Higher criticism versus likelihood ratio. \emph{Electronic Journal of Statistics, 12}(2), 4094--4137. Numbering follows \url{https://arxiv.org/abs/1709.07264v2}
+\bibitem{dj04} Donoho, D., \& Jin, J. (2004). Higher criticism for detecting sparse heterogeneous mixtures. \emph{Annals of Statistics, 32}(3), 962--994.
+\bibitem{drs} Dong, J., Roth, A., \& Su, W. J. (2022). Gaussian differential privacy. \emph{Journal of the Royal Statistical Society: Series B, 84}(1), 3--37.
+\bibitem{dwork} Dwork, C., McSherry, F., Nissim, K., \& Smith, A. (2006). Calibrating noise to sensitivity in private data analysis. In \emph{Theory of Cryptography Conference}, LNCS 3876 (pp.~265--284).
+\bibitem{erlingsson} Erlingsson, \'U., Feldman, V., Mironov, I., Raghunathan, A., Talwar, K., \& Thakurta, A. (2019). Amplification by shuffling: From local to central differential privacy via anonymity. In \emph{Proceedings of the ACM-SIAM Symposium on Discrete Algorithms} (pp.~2468--2479).
+\bibitem{floor} Ertan, M. B., \& van Dijk, M. (2026). \emph{Fundamental limitations of favorable privacy-utility guarantees for DP-SGD} (Version 3). \url{https://arxiv.org/abs/2601.10237v3}
+\bibitem{fgl} Fan, X., Grama, I., \& Liu, Q. (2013). Cram\'er large deviation expansions for martingales under Bernstein's condition. \emph{Stochastic Processes and their Applications, 123}, 3919--3942. \url{https://doi.org/10.1016/j.spa.2013.06.010}
+\bibitem{fmt} Feldman, V., McMillan, A., \& Talwar, K. (2021). Hiding among the clones: A simple and nearly optimal analysis of privacy amplification by shuffling. In \emph{IEEE Symposium on Foundations of Computer Science} (pp.~954--964).
+\bibitem{alloc} Feldman, V., \& Shenfeld, M. (2025). \emph{Privacy amplification by random allocation}. \url{https://arxiv.org/abs/2502.08202}
+\bibitem{fs} Feldman, V., \& Shenfeld, M. (2026). \emph{Privacy amplification by shuffling via random allocation among clones}. \url{https://arxiv.org/abs/2611.37850}
+\bibitem{ms} Feldman, V., \& Shenfeld, M. (2026). \emph{Fast privacy loss accounting for random allocation via multiscale FFT}. \url{https://arxiv.org/abs/2610.42117}
+\bibitem{approx} Feldman, V., \& Shenfeld, M. (2026). \emph{Gaussian approximation for composition and subsampling of differentially private algorithms}. \url{https://arxiv.org/abs/2610.33333}
+\bibitem{fsdata} Feldman, V., \& Shenfeld, M. (2026). \emph{Gaussian single-pass results} [Data file]. Revision \texttt{156c6cf}, file \texttt{results/gaussian\_single\_pass.json}. \href{https://github.com/moshenfeld/shuffling_amplification_via_random_allocation/blob/156c6cf31d8173d7d1b43bce6e1054a1065a6ac8/results/gaussian_single_pass.json}{GitHub archive}. MIT licence.
+\bibitem{gopi} Gopi, S., Lee, Y. T., \& Wutschitz, L. (2021). Numerical composition of differential privacy. In \emph{Advances in Neural Information Processing Systems 34} (pp.~11631--11642).
+\bibitem{gh} Grama, I., \& Haeusler, E. (2000). Large deviations for martingales via Cram\'er's method. \emph{Stochastic Processes and their Applications, 85}, 279--293. \url{https://doi.org/10.1016/S0304-4149(99)00079-4}
+\bibitem{ingster} Ingster, Yu. I. (1997). Some problems of hypothesis testing leading to infinitely divisible distributions. \emph{Mathematical Methods of Statistics, 6}(1), 47--69.
+\bibitem{koskela} Koskela, A., J\"alk\"o, J., \& Honkela, A. (2020). Computing tight differential privacy guarantees using FFT. In \emph{Proceedings of the 23rd International Conference on Artificial Intelligence and Statistics}, PMLR 108.
+\bibitem{lebeda} Lebeda, C. J., Regehr, M., Kamath, G., \& Steinke, T. (2025). Avoiding pitfalls for privacy accounting of subsampled mechanisms under composition. In \emph{IEEE Conference on Secure and Trustworthy Machine Learning} (pp.~996--1006). \url{https://doi.org/10.1109/SaTML64287.2025.00060}
+\bibitem{maus} Mausberg, S. (2026). \emph{Certified accounting for adaptive shuffled Gaussian training}. \url{https://doi.org/10.5281/zenodo.23244258}
+\bibitem{ponomareva} Ponomareva, N., et al. (2023). How to DP-fy ML: A practical guide to machine learning with differential privacy. \emph{Journal of Artificial Intelligence Research, 77}.
+\bibitem{shmalo} Shmalo, Y. (2026). \emph{The conjectured dominating pair for DP-SGD with shuffled batches is not dominating}. \url{https://doi.org/10.5281/zenodo.24215419}
+\bibitem{sh} Shvets, A. (2026). \emph{Uniform R\'enyi privacy amplification by shuffling} (Version 2). \url{https://doi.org/10.5281/zenodo.24088069}
+\bibitem{su} Su, P., Cheng, H., \& Wang, P. (2026). Decomposition-based optimal bounds for privacy amplification via shuffling. In \emph{IEEE Symposium on Security and Privacy}. \url{https://arxiv.org/abs/2504.07414}
+\bibitem{tl} Takagi, S., \& Liew, S. P. (2026). Analysis of shuffling beyond pure local differential privacy. \emph{Proceedings of the ACM on Management of Data, 4}(2). \url{https://arxiv.org/abs/2601.19154}
+\bibitem{trade} van Dijk, M., \& Ertan, M. B. (2026). \emph{Trade-off functions for DP-SGD with subsampling based on random allocation: Tight upper and lower bounds}. \url{https://arxiv.org/abs/2605.06259}
+\bibitem{wbk} Wang, Y.-X., Balle, B., \& Kasiviswanathan, S. P. (2019). Subsampled R\'enyi differential privacy and analytical moments accountant. In \emph{Proceedings of the 22nd International Conference on Artificial Intelligence and Statistics}, PMLR 89.
+\bibitem{zdw} Zhu, Y., Dong, J., \& Wang, Y.-X. (2022). Optimal accounting of differential privacy via characteristic function. In \emph{Proceedings of the 25th International Conference on Artificial Intelligence and Statistics}, PMLR 151 (pp.~4782--4817).
+\bibitem{adapt} Anonymous. (2026). \emph{Adaptive queries beat the conjectured worst case of shuffled DP-SGD} (Version 1.0). Zenodo. \url{https://doi.org/10.5281/zenodo.24451490}
+\bibitem{three} Anonymous. (2026). \emph{Exact identical-record optimality for three shuffled Gaussian batches at high noise} (Version 1.1). Zenodo. \url{https://doi.org/10.5281/zenodo.24635305}
+\bibitem{far} Anonymous. (2026). \emph{When shuffling attains the unamplified Gaussian privacy profile} (Version 1.2). Zenodo. \url{https://doi.org/10.5281/zenodo.24635067}
+\end{thebibliography}
+\end{document}

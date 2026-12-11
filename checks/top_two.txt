@@ -1,0 +1,10 @@
+Two largest observations per epoch, T=1000, sigma=1, fresh, zero-out.
+Reject when the score sum reaches ceil(200 epsilon).
+Cells 60378 occupied scores 1589 range -200 1496
+K= 1, epsilon=5.1066, cutoff=1022, interval enclosing forward lower bound [1.0003224201E-8, 1.0003224202E-8]
+K= 2, epsilon=5.5444, cutoff=1109, interval enclosing forward lower bound [1.0000247718E-8, 1.0000247719E-8]
+K= 3, epsilon=5.8963, cutoff=1180, interval enclosing forward lower bound [1.0000274564E-8, 1.0000274565E-8]
+K= 5, epsilon=6.4434, cutoff=1289, interval enclosing forward lower bound [1.0001480859E-8, 1.0001480860E-8]
+K=10, epsilon=7.3986, cutoff=1480, interval enclosing forward lower bound [1.0001363766E-8, 1.0001363767E-8]
+K=20, epsilon=8.7380, cutoff=1748, interval enclosing forward lower bound [1.0001214008E-8, 1.0001214009E-8]
+PASS. Each epsilon is a strict lower bound at delta=1e-8.

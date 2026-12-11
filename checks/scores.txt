@@ -1,0 +1,15 @@
+Zero-out, T=1000, sigma=2, target delta=1e-8, fresh epochs.
+Grid .08, 16000 bins plus overflow. Score scale 4000.
+Unassigned units per epoch out of 309485009821345068724781056 under P and Q: 48000000 48000000
+K= 1, epsilon=0.2622, rejection difference at least [1.001986325E-8, 1.001986326E-8]
+Gain in ten-thousandths over the maximum-statistic endpoint: 43
+K= 2, epsilon=0.3014, rejection difference at least [1.000524332E-8, 1.000524333E-8]
+Gain in ten-thousandths over the maximum-statistic endpoint: 109
+K= 3, epsilon=0.3289, rejection difference at least [1.000307344E-8, 1.000307345E-8]
+Gain in ten-thousandths over the maximum-statistic endpoint: 176
+K= 5, epsilon=0.3715, rejection difference at least [1.001235468E-8, 1.001235469E-8]
+Gain in ten-thousandths over the maximum-statistic endpoint: 313
+K=10, epsilon=0.4609, rejection difference at least [1.002895725E-8, 1.002895726E-8]
+Gain in ten-thousandths over the maximum-statistic endpoint: 753
+K=20, epsilon=0.6214, rejection difference at least [1.000592109E-8, 1.000592110E-8]
+Gain in ten-thousandths over the maximum-statistic endpoint: 1784
